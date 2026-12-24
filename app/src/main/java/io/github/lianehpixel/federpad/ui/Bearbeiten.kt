@@ -200,8 +200,8 @@ fun Bearbeiten(
     // Tastatur sofort weg, dann das Fenster – die Seite bleibt dabei stehen.
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     fun fensterAuf(was: () -> Unit) {
+        fokusM.clearFocus(); tastatur?.hide()
         was()
-        scope.launch { kotlinx.coroutines.delay(120); tastatur?.hide(); fokusM.clearFocus() }
     }
     fun zeitWaehlen() = fensterAuf { termin = true }
 

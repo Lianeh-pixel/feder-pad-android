@@ -63,7 +63,7 @@ fun FensterKarte(
     ueber: String, gross: String, onZu: () -> Unit, onFertig: () -> Unit,
     rechtsOben: (@Composable () -> Unit)? = null, grossZeilen: Int = 1, inhalt: @Composable ColumnScope.() -> Unit,
 ) {
-    Dialog(onDismissRequest = onZu, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onZu, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(
             Modifier.padding(horizontal = 16.dp).fillMaxWidth()
                 .shadow(20.dp, RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp)).background(Color.White),

@@ -116,9 +116,10 @@ fun SchnellEingabe(onZu: () -> Unit, onSpeichern: (Aufgabe) -> Unit) {
 
     fun fensterAuf(was: () -> Unit) {
         if (tastaturHoehe > 0.dp) fest = tastaturHoehe
-        // Erst das Fenster (mit Abdunklung), dann geht die Tastatur dahinter weg – wirkt ruhiger.
+        // Tastatur und Fokus sofort weg, im selben Moment kommt das Fenster.
+        // (Fenster zuerst ließ die Tastatur kurz verschwinden und wieder auftauchen.)
+        fokus.clearFocus(); tastatur?.hide()
         was()
-        scope.launch { delay(120); tastatur?.hide() }
     }
     fun fensterZu() {
         if (fest != null) { runCatching { (if (details != null) detailFokus else titelFokus).requestFocus() }; tastatur?.show() }
