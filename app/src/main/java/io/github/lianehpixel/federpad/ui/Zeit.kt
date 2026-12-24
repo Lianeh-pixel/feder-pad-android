@@ -37,6 +37,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,9 +65,29 @@ fun FensterKarte(
     ueber: String, gross: String, onZu: () -> Unit, onFertig: () -> Unit,
     rechtsOben: (@Composable () -> Unit)? = null, grossZeilen: Int = 1, inhalt: @Composable ColumnScope.() -> Unit,
 ) {
-    Dialog(onDismissRequest = onZu, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    // Kein eigenes Dialog-Fenster: ein nicht fokussierbares Popup über der ganzen Seite.
+    // So nimmt Android der App nicht den Fokus weg und die Tastatur flackert nicht.
+    val sicht = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { sicht.animateTo(1f, androidx.compose.animation.core.tween(180)) }
+    androidx.activity.compose.BackHandler { onZu() }
+    androidx.compose.ui.window.Popup(
+        popupPositionProvider = object : androidx.compose.ui.window.PopupPositionProvider {
+            override fun calculatePosition(
+                anchorBounds: androidx.compose.ui.unit.IntRect, windowSize: androidx.compose.ui.unit.IntSize,
+                layoutDirection: androidx.compose.ui.unit.LayoutDirection, popupContentSize: androidx.compose.ui.unit.IntSize,
+            ) = androidx.compose.ui.unit.IntOffset.Zero
+        },
+        onDismissRequest = null,
+        properties = androidx.compose.ui.window.PopupProperties(focusable = false, clippingEnabled = false),
+    ) {
+      Box(
+        Modifier.fillMaxSize().graphicsLayer { alpha = sicht.value }.background(Color(0x66000000))
+            .clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { onZu() },
+        contentAlignment = Alignment.Center,
+      ) {
         Column(
             Modifier.padding(horizontal = 16.dp).fillMaxWidth()
+                .clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { }
                 .shadow(20.dp, RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp)).background(Color.White),
         ) {
             Box {
@@ -93,6 +115,7 @@ fun FensterKarte(
                 ) { Text("Fertig", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White) }
             }
         }
+      }
     }
 }
 
