@@ -33,6 +33,7 @@ data class Aufgabe(
     val faellig: String? = null,
     val stern: Boolean = false,
     val erledigtAm: String? = null,
+    val unter: List<Aufgabe> = emptyList(),
 )
 
 data class Liste(
@@ -40,6 +41,7 @@ data class Liste(
     val name: String,
     val farbe: String = "petrol",
     val pos: Int = 99,
+    val sort: String = "eigene",
     val aufgaben: List<Aufgabe> = emptyList(),
     val extra: List<String> = emptyList(),
     val geaendert: Long = 0,
@@ -61,6 +63,7 @@ object Format {
         var name = datei.removeSuffix(".md")
         var farbe = "petrol"
         var pos = 99
+        var sort = "eigene"
         var ohneId = false
         val aufgaben = mutableListOf<Aufgabe>()
         val extra = mutableListOf<String>()
@@ -71,6 +74,7 @@ object Format {
                     val k = JSONObject(kopf.groupValues[1])
                     farbe = k.optString("farbe", farbe)
                     pos = k.optInt("pos", pos)
+                    sort = k.optString("sort", sort)
                 }
                 continue
             }
@@ -78,9 +82,10 @@ object Format {
             if (t != null && aufgaben.isEmpty()) { name = t.groupValues[1]; continue }
             val a = AUFGABE.matchEntire(z)
             if (a != null) {
+                val eingerueckt = z.takeWhile { it == ' ' || it == '\t' }.let { it.length >= 2 || it.contains('\t') }
                 val meta = a.groupValues[3].takeIf { it.isNotEmpty() }?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()
                 val id = meta.optString("id").ifEmpty { ohneId = true; neueId() }
-                aufgaben += Aufgabe(
+                val neu = Aufgabe(
                     id = id,
                     titel = a.groupValues[2].trim(),
                     erledigt = a.groupValues[1].lowercase() == "x",
@@ -101,19 +106,25 @@ object Format {
                     stern = meta.optBoolean("stern", false),
                     erledigtAm = meta.optString("erledigt_am").ifEmpty { null },
                 )
+                if (eingerueckt && aufgaben.isNotEmpty()) {
+                    val letzte = aufgaben.removeAt(aufgaben.size - 1)
+                    aufgaben += letzte.copy(unter = letzte.unter + neu)
+                } else aufgaben += neu
                 continue
             }
             if (z.isNotBlank()) extra += z
         }
         if (farbe !in FARB_REIHE) farbe = "petrol"
-        return Liste(datei, name, farbe, pos, aufgaben, extra, geaendert, ohneId)
+        return Liste(datei, name, farbe, pos, if (sort == "datum") "datum" else "eigene", aufgaben, extra, geaendert, ohneId)
     }
 
     fun schreiben(l: Liste): String {
         val sb = StringBuilder()
-        sb.append("<!-- feder-note ").append(obj(listOf("farbe" to l.farbe, "pos" to l.pos))).append(" -->\n")
+        val kopf = mutableListOf<Pair<String, Any>>("farbe" to l.farbe, "pos" to l.pos)
+        if (l.sort == "datum") kopf += "sort" to "datum"
+        sb.append("<!-- feder-note ").append(obj(kopf)).append(" -->\n")
         sb.append("# ").append(l.name).append("\n\n")
-        for (a in l.aufgaben) {
+        fun zeile(a: Aufgabe, einzug: String) {
             val meta = mutableListOf<Pair<String, Any>>("id" to a.id)
             a.details?.takeIf { it.isNotBlank() }?.let { meta += "details" to it }
             a.wdh?.let { w ->
@@ -129,8 +140,12 @@ object Format {
             if (a.stern) meta += "stern" to true
             a.erledigtAm?.let { meta += "erledigt_am" to it }
             val titel = a.titel.replace("\n", " ").trim().ifEmpty { "Ohne Titel" }
-            sb.append("- [").append(if (a.erledigt) "x" else " ").append("] ").append(titel)
+            sb.append(einzug).append("- [").append(if (a.erledigt) "x" else " ").append("] ").append(titel)
                 .append(" <!-- ").append(obj(meta)).append(" -->\n")
+        }
+        for (a in l.aufgaben) {
+            zeile(a, "")
+            a.unter.forEach { zeile(it, "  ") }
         }
         if (l.extra.isNotEmpty()) {
             sb.append("\n")

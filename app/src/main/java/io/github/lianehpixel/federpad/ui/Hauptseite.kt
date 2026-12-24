@@ -78,6 +78,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.key
+import io.github.lianehpixel.federpad.daten.Wiederholen
 import io.github.lianehpixel.federpad.MainActivity
 import io.github.lianehpixel.federpad.R
 import io.github.lianehpixel.federpad.daten.Aufgabe
@@ -105,6 +117,7 @@ fun FederPadApp(act: MainActivity) {
     var erledigtAuf by remember { mutableStateOf(false) }
     var editor by remember { mutableStateOf<EditorZustand?>(null) }
     var listeDlg by remember { mutableStateOf<ListeDlg?>(null) }
+    var listenOrdnen by remember { mutableStateOf(false) }
 
     fun melden(t: String) = Toast.makeText(ctx, t, Toast.LENGTH_SHORT).show()
 
@@ -142,7 +155,7 @@ fun FederPadApp(act: MainActivity) {
     LaunchedEffect(act.wieder.value, bereit) {
         if (!bereit) return@LaunchedEffect
         while (true) {
-            if (editor == null && listeDlg == null) laden()
+            if (editor == null && listeDlg == null && !listenOrdnen) laden()
             delay(30_000)
         }
     }
@@ -185,7 +198,9 @@ fun FederPadApp(act: MainActivity) {
                     beyondViewportPageCount = 1) { seite ->
                     val liste = listen.getOrNull(seite) ?: return@HorizontalPager
                     val eintraege = liste.aufgaben.map { Eintrag(it, liste) }
-                    val offen = eintraege.filter { !it.a.erledigt }
+                    val offen = eintraege.filter { !it.a.erledigt }.let { o ->
+                        if (liste.sort == "datum") o.sortedWith(compareBy(nullsLast<java.time.LocalDateTime>()) { Wiederholen.parse(it.a.erinnerung ?: it.a.faellig) }) else o
+                    }
                     val fertig = eintraege.filter { it.a.erledigt }
                     LazyColumn(Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp),
                         contentPadding = PaddingValues(top = 14.dp, bottom = 96.dp)) {
@@ -194,11 +209,14 @@ fun FederPadApp(act: MainActivity) {
                                 Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(22.dp), ambientColor = Color(0x10000000), spotColor = Color(0x18000000))
                                     .clip(RoundedCornerShape(22.dp)).kartenSchimmer().padding(top = 10.dp, bottom = 8.dp)
                             ) {
-                                KartenKopf(titel = liste.name, zeigMenue = true,
-                                    onBearbeiten = { listeDlg = ListeDlg(liste.datei, liste.name, liste.farbe) })
-                                offen.forEach { e ->
-                                    AufgabeZeile(e, zeigeListe = false,
-                                        onHaken = { tun { pad.abhaken(e.l.datei, e.a.id) } },
+                                KartenKopf(titel = liste.name, sort = liste.sort,
+                                    onBearbeiten = { listeDlg = ListeDlg(liste.datei, liste.name, liste.farbe) },
+                                    onSort = { s -> tun { pad.sortieren(liste.datei, s) } },
+                                    onListenOrdnen = { listenOrdnen = true })
+                                ZiehSpalte(offen, schluessel = { it.a.id }, aktiv = liste.sort != "datum",
+                                    onFertig = { neu -> tun { pad.ordnen(liste.datei, neu.map { it.a.id } + fertig.map { it.a.id }) } }) { e ->
+                                    AufgabeMitUnter(e,
+                                        onHaken = { id -> tun { pad.abhaken(e.l.datei, id) } },
                                         onOeffnen = { editor = EditorZustand.aus(e.a, e.l.datei) })
                                 }
                             }
@@ -216,8 +234,8 @@ fun FederPadApp(act: MainActivity) {
                                 }
                                 if (erledigtAuf) Column(Modifier.padding(bottom = 8.dp)) {
                                     fertig.forEach { e ->
-                                        AufgabeZeile(e, zeigeListe = false,
-                                            onHaken = { tun { pad.abhaken(e.l.datei, e.a.id) } },
+                                        AufgabeMitUnter(e,
+                                            onHaken = { id -> tun { pad.abhaken(e.l.datei, id) } },
                                             onOeffnen = { editor = EditorZustand.aus(e.a, e.l.datei) })
                                     }
                                 }
@@ -249,7 +267,19 @@ fun FederPadApp(act: MainActivity) {
             onZu = { editor = null },
             onSpeichern = { z -> editor = null; tun { pad.aufgabeSpeichern(z.quelle, z.ziel, z.alsAufgabe()) } },
             onLoeschen = { z -> editor = null; tun { pad.aufgabeLoeschen(z.quelle!!, z.id!!) } },
+            onErledigt = { z ->
+                editor = null
+                tun {
+                    val a = z.alsAufgabe()
+                    if (a.titel.isNotBlank()) pad.aufgabeSpeichern(z.quelle, z.ziel, a)
+                    pad.abhaken(z.ziel, a.id)
+                }
+            },
         )
+    }
+    if (listenOrdnen) ListenOrdnenDialog(listen, onZu = { listenOrdnen = false }) { neu ->
+        listenOrdnen = false
+        tun { pad.listenOrdnen(neu.map { it.datei }) }
     }
     listeDlg?.let { d ->
         ListeDialog(d,
@@ -346,11 +376,109 @@ private fun Chip(name: String, f: Pair<Color, Color>, an: Boolean, zahl: Int, st
 }
 
 @Composable
-private fun KartenKopf(titel: String, zeigMenue: Boolean, onBearbeiten: () -> Unit) {
+private fun KartenKopf(titel: String, sort: String, onBearbeiten: () -> Unit, onSort: (String) -> Unit, onListenOrdnen: () -> Unit) {
+    var menue by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 8.dp, top = 6.dp, bottom = 4.dp).heightIn(min = 44.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(titel, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Tinte, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (zeigMenue) IconButton(onClick = onBearbeiten) { Icon(Icons.Rounded.MoreVert, "Liste bearbeiten", tint = Tinte) }
+        Box {
+            IconButton(onClick = { menue = true }) { Icon(Icons.Rounded.MoreVert, "Liste", tint = Tinte) }
+            DropdownMenu(expanded = menue, onDismissRequest = { menue = false }) {
+                DropdownMenuItem(text = { Text("Meine Reihenfolge") }, onClick = { menue = false; onSort("eigene") },
+                    trailingIcon = { if (sort != "datum") Icon(Icons.Rounded.Check, null, tint = Haken) })
+                DropdownMenuItem(text = { Text("Datum") }, onClick = { menue = false; onSort("datum") },
+                    trailingIcon = { if (sort == "datum") Icon(Icons.Rounded.Check, null, tint = Haken) })
+                Box(Modifier.padding(vertical = 4.dp).fillMaxWidth().height(1.dp).background(Linie))
+                DropdownMenuItem(text = { Text("Liste bearbeiten") }, onClick = { menue = false; onBearbeiten() })
+                DropdownMenuItem(text = { Text("Listen ordnen") }, onClick = { menue = false; onListenOrdnen() })
+            }
+        }
+    }
+}
+
+/** Spalte, deren Einträge man lange drückt und an eine neue Stelle zieht. */
+@Composable
+private fun <T> ZiehSpalte(eintraege: List<T>, schluessel: (T) -> String, aktiv: Boolean, onFertig: (List<T>) -> Unit, zeile: @Composable (T) -> Unit) {
+    var reihe by remember(eintraege) { mutableStateOf(eintraege) }
+    var gezogen by remember { mutableStateOf<String?>(null) }
+    var versatz by remember { mutableFloatStateOf(0f) }
+    val hoehen = remember { mutableStateMapOf<String, Int>() }
+    Column {
+        reihe.forEach { e ->
+            val k = schluessel(e)
+            key(k) {
+                val an = gezogen == k
+                Box(
+                    Modifier.fillMaxWidth().onSizeChanged { hoehen[k] = it.height }
+                        .zIndex(if (an) 1f else 0f)
+                        .graphicsLayer { if (an) { translationY = versatz; shadowElevation = 12f; shape = RoundedCornerShape(16.dp); clip = true } }
+                        .then(if (an) Modifier.background(Color.White) else Modifier)
+                        .then(if (!aktiv) Modifier else Modifier.pointerInput(k, eintraege) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { gezogen = k; versatz = 0f },
+                                onDragEnd = { gezogen = null; versatz = 0f; if (reihe.map(schluessel) != eintraege.map(schluessel)) onFertig(reihe) },
+                                onDragCancel = { gezogen = null; versatz = 0f; reihe = eintraege },
+                                onDrag = { c, d ->
+                                    c.consume()
+                                    versatz += d.y
+                                    val i = reihe.indexOfFirst { schluessel(it) == k }
+                                    if (versatz > 0 && i < reihe.lastIndex) {
+                                        val h = hoehen[schluessel(reihe[i + 1])] ?: 0
+                                        if (versatz > h / 2f) { reihe = reihe.toMutableList().also { l -> l.add(i + 1, l.removeAt(i)) }; versatz -= h }
+                                    } else if (versatz < 0 && i > 0) {
+                                        val h = hoehen[schluessel(reihe[i - 1])] ?: 0
+                                        if (-versatz > h / 2f) { reihe = reihe.toMutableList().also { l -> l.add(i - 1, l.removeAt(i)) }; versatz += h }
+                                    }
+                                },
+                            )
+                        })
+                ) { zeile(e) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ListenOrdnenDialog(listen: List<Liste>, onZu: () -> Unit, onFertig: (List<Liste>) -> Unit) {
+    var reihe by remember { mutableStateOf(listen) }
+    AlertDialog(
+        onDismissRequest = onZu, containerColor = Color.White, shape = RoundedCornerShape(24.dp),
+        title = { Text("Listen ordnen", fontWeight = FontWeight.Bold, color = Tinte) },
+        text = {
+            ZiehSpalte(reihe, schluessel = { it.datei }, aktiv = true, onFertig = { reihe = it }) { l ->
+                Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Box(Modifier.size(12.dp).clip(CircleShape).background(verlauf(farben(l.farbe))))
+                    Text(l.name, fontSize = 16.sp, color = Tinte, modifier = Modifier.weight(1f))
+                    Icon(Icons.Rounded.DragHandle, null, tint = Gedaempft)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onFertig(reihe) }) { Text("Fertig", color = PetrolText, fontWeight = FontWeight.SemiBold) } },
+        dismissButton = { TextButton(onClick = onZu) { Text("Abbrechen", color = Gedaempft) } },
+    )
+}
+
+@Composable
+private fun AufgabeMitUnter(e: Eintrag, onHaken: (String) -> Unit, onOeffnen: () -> Unit) {
+    Column {
+        AufgabeZeile(e, zeigeListe = false, onHaken = { onHaken(e.a.id) }, onOeffnen = onOeffnen)
+        if (!e.a.erledigt) e.a.unter.forEach { u -> UnterZeile(u, onHaken = { onHaken(u.id) }, onOeffnen = onOeffnen) }
+    }
+}
+
+@Composable
+private fun UnterZeile(u: Aufgabe, onHaken: () -> Unit, onOeffnen: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(onClick = onOeffnen).padding(start = 58.dp, end = 16.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(
+            Modifier.size(20.dp).clip(CircleShape)
+                .then(if (u.erledigt) Modifier.background(Haken) else Modifier.border(BorderStroke(1.8.dp, Color(0xFF8A9392)), CircleShape))
+                .clickable(onClick = onHaken),
+            contentAlignment = Alignment.Center,
+        ) { if (u.erledigt) Icon(Icons.Rounded.Check, "Erledigt", tint = Color.White, modifier = Modifier.size(13.dp)) }
+        Text(u.titel, fontSize = 15.sp, lineHeight = 20.sp, color = if (u.erledigt) Gedaempft else Tinte,
+            textDecoration = if (u.erledigt) TextDecoration.LineThrough else null, modifier = Modifier.weight(1f))
     }
 }
 

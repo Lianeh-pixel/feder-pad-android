@@ -58,17 +58,47 @@ class Pad(private val ctx: Context) {
         fertig()
     }
 
-    /** Hakt ab oder öffnet wieder. Gibt bei wiederkehrenden Aufgaben den nächsten Termin zurück. */
+    /** Hakt ab oder öffnet wieder (auch Unteraufgaben). Gibt bei wiederkehrenden Aufgaben den nächsten Termin zurück. */
     fun abhaken(datei: String, id: String): LocalDateTime? {
         val l = finde(listen(), datei)
         var naechster: LocalDateTime? = null
+        val jetzt = Wiederholen.text(Wiederholen.jetzt())
         val neu = l.aufgaben.map { a ->
-            if (a.id != id) a
-            else if (a.erledigt) a.copy(erledigt = false, erledigtAm = null)
-            else Wiederholen.abhaken(a).also { naechster = it.second }.first
+            when {
+                a.id == id && a.erledigt -> a.copy(erledigt = false, erledigtAm = null)
+                a.id == id -> {
+                    val (b, n) = Wiederholen.abhaken(a)
+                    naechster = n
+                    // Wiederkehrend: Unteraufgaben fürs nächste Mal wieder öffnen.
+                    if (n != null) b.copy(unter = b.unter.map { it.copy(erledigt = false, erledigtAm = null) }) else b
+                }
+                a.unter.any { it.id == id } -> a.copy(unter = a.unter.map {
+                    if (it.id != id) it else if (it.erledigt) it.copy(erledigt = false, erledigtAm = null) else it.copy(erledigt = true, erledigtAm = jetzt)
+                })
+                else -> a
+            }
         }
         ablage.schreiben(l.copy(aufgaben = neu))
         fertig()
         return naechster
+    }
+
+    /** Neue Reihenfolge der Aufgaben einer Liste (ids von oben nach unten). */
+    fun ordnen(datei: String, ids: List<String>) {
+        val l = finde(listen(), datei)
+        val rang = ids.withIndex().associate { it.value to it.index }
+        val neu = l.aufgaben.withIndex().sortedBy { rang[it.value.id] ?: (10_000 + it.index) }.map { it.value }
+        ablage.schreiben(l.copy(aufgaben = neu))
+    }
+
+    fun sortieren(datei: String, sort: String) {
+        val l = finde(listen(), datei)
+        ablage.schreiben(l.copy(sort = sort))
+    }
+
+    /** Reihenfolge der Listen (Dateinamen von links nach rechts). */
+    fun listenOrdnen(dateien: List<String>) {
+        val listen = listen()
+        dateien.forEachIndexed { i, d -> listen.firstOrNull { it.datei == d }?.let { if (it.pos != i) ablage.schreiben(it.copy(pos = i)) } }
     }
 }
