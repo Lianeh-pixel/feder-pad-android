@@ -1,0 +1,156 @@
+package io.github.lianehpixel.federpad.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Notes
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.lianehpixel.federpad.daten.Aufgabe
+import io.github.lianehpixel.federpad.daten.Wdh
+import io.github.lianehpixel.federpad.daten.Wiederholen
+import io.github.lianehpixel.federpad.daten.neueId
+
+@Composable
+private fun Feld(wert: String, onWert: (String) -> Unit, platzhalter: String, groesse: TextUnit, farbe: Color,
+                 fokus: FocusRequester, onFertig: () -> Unit) {
+    Box(Modifier.fillMaxWidth()) {
+        if (wert.isEmpty()) Text(platzhalter, fontSize = groesse, color = Color(0xFF7D8786))
+        BasicTextField(
+            value = wert, onValueChange = onWert, singleLine = true,
+            textStyle = TextStyle(fontSize = groesse, color = farbe),
+            cursorBrush = SolidColor(Haken),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { onFertig() }),
+            modifier = Modifier.fillMaxWidth().focusRequester(fokus),
+        )
+    }
+}
+
+/**
+ * Schnelleingabe nach „+“: Blatt direkt über der Tastatur mit Titel und drei Symbolen
+ * (Details, Termin, Wiederholen). Termin und Wiederholen öffnen je ein eigenes Fenster;
+ * die Tastatur geht dafür sofort weg, das Blatt bleibt ruhig unten stehen.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SchnellEingabe(onZu: () -> Unit, onSpeichern: (Aufgabe) -> Unit) {
+    var titel by remember { mutableStateOf("") }
+    var details by remember { mutableStateOf<String?>(null) }
+    var erinnerung by remember { mutableStateOf<String?>(null) }
+    var wdh by remember { mutableStateOf<Wdh?>(null) }
+    var termin by remember { mutableStateOf(false) }
+    var wdhBlatt by remember { mutableStateOf(false) }
+    val titelFokus = remember { FocusRequester() }
+    val detailFokus = remember { FocusRequester() }
+    val tastatur = LocalSoftwareKeyboardController.current
+    val fokus = LocalFocusManager.current
+    LaunchedEffect(Unit) { runCatching { titelFokus.requestFocus() } }
+    BackHandler { onZu() }
+
+    fun fensterAuf(was: () -> Unit) { tastatur?.hide(); fokus.clearFocus(); was() }
+    fun speichern() {
+        if (titel.isBlank()) return
+        val jetzt = Wiederholen.jetzt()
+        onSpeichern(Aufgabe(
+            id = neueId(), titel = titel.trim(), details = details?.trim()?.ifEmpty { null },
+            erinnerung = erinnerung, wdh = wdh,
+            faellig = if (wdh != null && erinnerung == null) Wiederholen.text(jetzt.toLocalDate().atStartOfDay()) else null,
+        ))
+    }
+
+    Box(
+        Modifier.fillMaxSize().background(Color(0x47000000))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onZu() },
+    ) {
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .background(Color.White, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
+                .navigationBarsPadding().imePadding()
+                .padding(start = 24.dp, end = 12.dp, top = 22.dp, bottom = 8.dp),
+        ) {
+            Box(Modifier.padding(end = 12.dp)) {
+                Feld(titel, { titel = it }, "Neue Aufgabe", 18.sp, Tinte, titelFokus) { speichern() }
+            }
+            details?.let { d ->
+                Spacer(Modifier.size(14.dp))
+                Box(Modifier.padding(end = 12.dp)) {
+                    Feld(d, { details = it }, "Details", 15.sp, Gedaempft, detailFokus) { speichern() }
+                }
+                LaunchedEffect(Unit) { runCatching { detailFokus.requestFocus() } }
+            }
+            if (erinnerung != null || wdh != null) {
+                Spacer(Modifier.size(14.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    erinnerung?.let { Marke(zeitText(it), Himbeertext) { erinnerung = null } }
+                    wdh?.let { Marke(wdhText(it), PetrolText) { wdh = null } }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { if (details == null) details = "" }) {
+                    Icon(Icons.AutoMirrored.Rounded.Notes, "Details", tint = if (details != null) PetrolText else Gedaempft)
+                }
+                IconButton(onClick = { fensterAuf { termin = true } }) {
+                    Icon(Icons.Rounded.Schedule, "Datum und Uhrzeit", tint = if (erinnerung != null) Himbeertext else Gedaempft)
+                }
+                IconButton(onClick = { fensterAuf { wdhBlatt = true } }) {
+                    Icon(Icons.Rounded.Repeat, "Wiederholen", tint = if (wdh != null) PetrolText else Gedaempft)
+                }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { speichern() }, enabled = titel.isNotBlank()) {
+                    Text("Speichern", fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                        color = if (titel.isNotBlank()) PetrolText else Color(0xFFA9B1B0))
+                }
+            }
+        }
+    }
+
+    if (termin) TerminDialog(erinnerung, onZu = { termin = false }) { erinnerung = it; termin = false }
+    if (wdhBlatt) WiederholenBlatt(wdh, Wiederholen.parse(erinnerung) ?: Wiederholen.jetzt(), onZu = { wdhBlatt = false }) { w ->
+        wdh = w; wdhBlatt = false
+    }
+}

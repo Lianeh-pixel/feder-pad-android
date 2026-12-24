@@ -118,6 +118,7 @@ fun FederPadApp(act: MainActivity) {
     var editor by remember { mutableStateOf<EditorZustand?>(null) }
     var listeDlg by remember { mutableStateOf<ListeDlg?>(null) }
     var listenOrdnen by remember { mutableStateOf(false) }
+    var schnell by remember { mutableStateOf(false) }
 
     fun melden(t: String) = Toast.makeText(ctx, t, Toast.LENGTH_SHORT).show()
 
@@ -155,7 +156,7 @@ fun FederPadApp(act: MainActivity) {
     LaunchedEffect(act.wieder.value, bereit) {
         if (!bereit) return@LaunchedEffect
         while (true) {
-            if (editor == null && listeDlg == null && !listenOrdnen) laden()
+            if (editor == null && listeDlg == null && !listenOrdnen && !schnell) laden()
             delay(30_000)
         }
     }
@@ -249,7 +250,7 @@ fun FederPadApp(act: MainActivity) {
                             .shadow(5.dp, CircleShape, ambientColor = Color(0x2E17797E), spotColor = Color(0x4017797E)).clip(CircleShape)
                             .background(Color.White.copy(alpha = .35f))
                             .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0x3D17797E), Color(0x2E23946F), Color(0x38A8324F))))
-                            .clickable { editor = EditorZustand.neu(auswahl ?: listen.first().datei) },
+                            .clickable { schnell = true },
                         contentAlignment = Alignment.Center,
                     ) { Icon(Icons.Rounded.Add, "Neue Aufgabe", tint = PetrolText, modifier = Modifier.size(28.dp)) }
                 }
@@ -278,6 +279,11 @@ fun FederPadApp(act: MainActivity) {
                 }
             },
         )
+    }
+    if (schnell) SchnellEingabe(onZu = { schnell = false }) { a ->
+        schnell = false
+        val ziel = auswahl ?: listen.first().datei
+        tun { pad.aufgabeSpeichern(null, ziel, a) }
     }
     if (listenOrdnen) ListenOrdnenDialog(listen, onZu = { listenOrdnen = false }) { neu ->
         listenOrdnen = false

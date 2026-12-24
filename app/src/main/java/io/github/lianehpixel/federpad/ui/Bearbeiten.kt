@@ -1,7 +1,5 @@
 package io.github.lianehpixel.federpad.ui
 
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -68,7 +66,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -181,7 +183,9 @@ fun Bearbeiten(
     onErledigt: (EditorZustand) -> Unit,
 ) {
     val E = zustand
-    val ctx = LocalContext.current
+    val tastatur = LocalSoftwareKeyboardController.current
+    val fokusM = LocalFocusManager.current
+    var termin by remember { mutableStateOf(false) }
     val fokus = remember { FocusRequester() }
     var listenMenue by remember { mutableStateOf(false) }
     var mehrMenue by remember { mutableStateOf(false) }
@@ -192,21 +196,16 @@ fun Bearbeiten(
     fun zurueck() { if (E.titel.isNotBlank()) onSpeichern(E) else onZu() }
     BackHandler { zurueck() }
 
-    fun zeitWaehlen() {
-        val start = Wiederholen.parse(E.erinnerung) ?: Wiederholen.jetzt().plusDays(1).withHour(9).withMinute(0)
-        DatePickerDialog(ctx, { _, j, m, t ->
-            TimePickerDialog(ctx, { _, h, min ->
-                onAendern(E.copy(erinnerung = Wiederholen.text(LocalDateTime.of(j, m + 1, t, h, min))))
-            }, start.hour, start.minute, true).show()
-        }, start.year, start.monthValue - 1, start.dayOfMonth).show()
-    }
+    // Tastatur sofort weg, dann das Fenster – die Seite bleibt dabei stehen.
+    fun fensterAuf(was: () -> Unit) { tastatur?.hide(); fokusM.clearFocus(); was() }
+    fun zeitWaehlen() = fensterAuf { termin = true }
 
     Box(
         Modifier.fillMaxSize().background(Grund)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
     ) {
         SchimmerFlaeche()
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { zurueck() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Zurück", tint = Tinte) }
                 Spacer(Modifier.weight(1f))
@@ -252,7 +251,7 @@ fun Bearbeiten(
                             }
                         }
                     }
-                    GruppenZeile(Icons.Rounded.Repeat, PetrolText, trenner = false, onClick = { wdhBlatt = true }) {
+                    GruppenZeile(Icons.Rounded.Repeat, PetrolText, trenner = false, onClick = { fensterAuf { wdhBlatt = true } }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (E.wdh == null) Text("Wiederholen", fontSize = 16.sp, color = Gedaempft, modifier = Modifier.weight(1f))
                             else {
@@ -304,12 +303,14 @@ fun Bearbeiten(
                     }
                 }
                 Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime))
             }
             if (!E.neu) FederKnopf(if (E.alt?.erledigt == true) "Wieder öffnen" else "Erledigt",
                 Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp).fillMaxWidth(), icon = Icons.Rounded.Check) { onErledigt(E) }
         }
     }
 
+    if (termin) TerminDialog(E.erinnerung, onZu = { termin = false }) { t -> termin = false; onAendern(E.copy(erinnerung = t)) }
     if (wdhBlatt) WiederholenBlatt(E.wdh, E.anker(), onZu = { wdhBlatt = false }) { w -> wdhBlatt = false; onAendern(E.copy(wdh = w)) }
     if (loeschenFrage) AlertDialog(
         onDismissRequest = { loeschenFrage = false }, containerColor = Color.White, shape = RoundedCornerShape(24.dp),
