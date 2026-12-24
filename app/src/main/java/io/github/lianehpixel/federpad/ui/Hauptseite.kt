@@ -503,13 +503,15 @@ private fun AufgabeZeile(e: Eintrag, zeigeListe: Boolean, onHaken: () -> Unit, o
             Text(a.titel, fontSize = 17.sp, lineHeight = 22.sp,
                 color = if (a.erledigt) Gedaempft else Tinte,
                 textDecoration = if (a.erledigt) TextDecoration.LineThrough else null)
-            val meta = zeigeListe || a.details != null || wt.isNotEmpty() || er.isNotEmpty() || fa.isNotEmpty()
-            if (meta) FlussZeile {
-                if (zeigeListe) MetaText(e.l.name, Gedaempft, punkt = farben(e.l.farbe))
-                a.details?.let { MetaText(it, Gedaempft) }
-                if (wt.isNotEmpty()) MetaText(wt, PetrolText, icon = Icons.Rounded.Repeat)
-                if (er.isNotEmpty()) MetaText(er, Himbeertext, icon = Icons.Rounded.Schedule)
-                if (fa.isNotEmpty()) MetaText("fällig $fa", PetrolText)
+            // Entwurf A: nächster Termin mit Uhr, bei Wiederholung nur das Zeichen dahinter.
+            val termin = er.ifEmpty { fa }
+            a.details?.let { Text(it, fontSize = 13.sp, lineHeight = 17.sp, color = Gedaempft, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            if (termin.isNotEmpty() || wt.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (termin.isNotEmpty()) {
+                    Icon(Icons.Rounded.Schedule, null, tint = Himbeertext, modifier = Modifier.size(14.dp))
+                    Text(termin, fontSize = 13.sp, lineHeight = 16.sp, color = Himbeertext)
+                }
+                if (wt.isNotEmpty()) Icon(Icons.Rounded.Repeat, "Wiederkehrend", tint = PetrolText, modifier = Modifier.size(14.dp))
             }
         }
     }

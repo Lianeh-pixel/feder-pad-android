@@ -1,23 +1,28 @@
 package io.github.lianehpixel.federpad.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDefaults
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -25,7 +30,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDefaults
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,65 +38,130 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import io.github.lianehpixel.federpad.daten.Wiederholen
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.ZoneOffset
+import java.time.YearMonth
 
-@OptIn(ExperimentalMaterial3Api::class)
-private val TerminFarben @Composable get() = DatePickerDefaults.colors(
-    containerColor = Color.White,
-    selectedDayContainerColor = Haken,
-    todayDateBorderColor = Haken,
-    todayContentColor = PetrolText,
-)
+private val MONATE = listOf("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember")
+private val MON_K = listOf("Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez.")
 
-/**
- * Ein Fenster für Datum und Uhrzeit (wie ein Kalenderblatt): erst Tag wählen,
- * Uhrzeit darunter in einer Zeile, „Fertig“ übernimmt beides auf einmal.
- */
+/** Weiße Fensterkarte (Entwurf C): zarter Schimmer oben, kleine Überschrift, großer Wert, unten Abbrechen/Fertig. */
+@Composable
+fun FensterKarte(
+    ueber: String, gross: String, onZu: () -> Unit, onFertig: () -> Unit,
+    rechtsOben: (@Composable () -> Unit)? = null, inhalt: @Composable ColumnScope.() -> Unit,
+) {
+    Dialog(onDismissRequest = onZu, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier.padding(horizontal = 16.dp).fillMaxWidth()
+                .shadow(20.dp, RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp)).background(Color.White),
+        ) {
+            Box {
+                Box(Modifier.fillMaxWidth().height(150.dp).kartenSchimmer())
+                Row(Modifier.padding(start = 22.dp, end = 8.dp, top = 22.dp, bottom = 6.dp), verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f)) {
+                        Text(ueber, fontSize = 13.sp, color = Gedaempft)
+                        Text(gross, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Tinte, modifier = Modifier.padding(top = 4.dp))
+                    }
+                    rechtsOben?.invoke()
+                }
+            }
+            inhalt()
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Linie))
+            Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 18.dp),
+                horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onZu) { Text("Abbrechen", fontSize = 15.sp, color = Gedaempft) }
+                Spacer(Modifier.width(10.dp))
+                Box(
+                    Modifier.height(44.dp).shadow(6.dp, CircleShape, spotColor = Color(0x5517797E)).clip(CircleShape)
+                        .background(KnopfVerlauf).clickable(onClick = onFertig).padding(horizontal = 26.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text("Fertig", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White) }
+            }
+        }
+    }
+}
+
+@Composable
+fun RundKnopf(t: String, onClick: () -> Unit) {
+    Box(Modifier.size(38.dp).clip(CircleShape).border(BorderStroke(1.dp, Rahmen), CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center) { Text(t, fontSize = 19.sp, color = Tinte) }
+}
+
+/** Datum und Uhrzeit in einem Fenster (Entwurf C): großes Datum oben, Kalender, Uhrzeit mit − und +. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TerminDialog(start: String?, onZu: () -> Unit, onFertig: (String) -> Unit) {
     val anfang = Wiederholen.parse(start)
-    val tagState = rememberDatePickerState(
-        initialSelectedDateMillis = (anfang?.toLocalDate() ?: LocalDate.now()).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
-    )
+    val heute = LocalDate.now()
+    var tag by remember { mutableStateOf(anfang?.toLocalDate() ?: heute.plusDays(1)) }
     var uhr by remember { mutableStateOf(anfang?.toLocalTime() ?: LocalTime.of(9, 0)) }
+    var monat by remember { mutableStateOf(YearMonth.from(tag)) }
     var uhrWahl by remember { mutableStateOf(false) }
 
-    DatePickerDialog(
-        onDismissRequest = onZu,
-        shape = RoundedCornerShape(28.dp),
-        colors = TerminFarben,
-        confirmButton = {
-            TextButton(onClick = {
-                val ms = tagState.selectedDateMillis ?: return@TextButton
-                val tag = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
-                onFertig(Wiederholen.text(LocalDateTime.of(tag, uhr)))
-            }) { Text("Fertig", color = PetrolText, fontWeight = FontWeight.SemiBold) }
-        },
-        dismissButton = { TextButton(onClick = onZu) { Text("Abbrechen", color = Gedaempft) } },
-    ) {
-      Column(Modifier.fillMaxWidth()) {
-        DatePicker(state = tagState, title = null, headline = null, showModeToggle = false, colors = TerminFarben)
-        Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(1.dp).background(Linie))
-        Row(
-            Modifier.fillMaxWidth().clickable { uhrWahl = true }.padding(horizontal = 24.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Icon(Icons.Rounded.Schedule, null, tint = Himbeertext, modifier = Modifier.size(22.dp))
-            Text("Uhrzeit", fontSize = 16.sp, color = Tinte, modifier = Modifier.weight(1f))
-            Text("${uhr.hour}:${"%02d".format(uhr.minute)}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Tinte)
+    val grossText = "${WOCHENTAGE[tag.dayOfWeek.value - 1]}, ${tag.dayOfMonth}. ${MON_K[tag.monthValue - 1]}" +
+        if (tag.year != heute.year) " ${tag.year}" else ""
+    FensterKarte("Erinnerung", grossText, onZu, onFertig = { onFertig(Wiederholen.text(LocalDateTime.of(tag, uhr))) }) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { monat = monat.minusMonths(1) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Voriger Monat", tint = Gedaempft) }
+            Text("${MONATE[monat.monthValue - 1]} ${monat.year}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Tinte,
+                modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            IconButton(onClick = { monat = monat.plusMonths(1) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Nächster Monat", tint = Gedaempft) }
         }
-        Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(1.dp).background(Linie))
-      }
+        Column(Modifier.padding(horizontal = 14.dp)) {
+            Row(Modifier.fillMaxWidth()) {
+                listOf("M", "D", "M", "D", "F", "S", "S").forEach {
+                    Text(it, fontSize = 12.sp, color = Gedaempft, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
+            }
+            val erster = monat.atDay(1)
+            val versatz = erster.dayOfWeek.value - 1
+            val zellen = versatz + monat.lengthOfMonth()
+            (0 until (zellen + 6) / 7).forEach { w ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                    (0 until 7).forEach { d ->
+                        val n = w * 7 + d - versatz + 1
+                        Box(Modifier.weight(1f).height(40.dp), contentAlignment = Alignment.Center) {
+                            if (n in 1..monat.lengthOfMonth()) {
+                                val t = monat.atDay(n)
+                                val gewaehlt = t == tag
+                                Box(
+                                    Modifier.size(36.dp).clip(CircleShape)
+                                        .then(if (gewaehlt) Modifier.background(Haken) else if (t == heute) Modifier.border(BorderStroke(1.5.dp, Haken), CircleShape) else Modifier)
+                                        .clickable { tag = t },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text("$n", fontSize = 14.sp, fontWeight = if (gewaehlt) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (gewaehlt) Color.White else if (t == heute) PetrolText else Tinte)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Linie))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(Icons.Rounded.Schedule, null, tint = Himbeertext, modifier = Modifier.size(22.dp))
+            Text("Uhrzeit", fontSize = 15.sp, color = Tinte, modifier = Modifier.weight(1f))
+            RundKnopf("−") { uhr = uhr.minusMinutes(15) }
+            Text("${uhr.hour}:${"%02d".format(uhr.minute)}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Tinte,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { uhrWahl = true }.padding(horizontal = 6.dp, vertical = 4.dp))
+            RundKnopf("+") { uhr = uhr.plusMinutes(15) }
+        }
     }
 
     if (uhrWahl) {

@@ -336,11 +336,10 @@ private fun Rund(t: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center) { Text(t, fontSize = 20.sp, color = Tinte) }
 }
 
-/** Wiederholen als Blatt von unten (Entwurf B). */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+/** Wiederholen als Fenster (Entwurf C): Zusammenfassung groß oben, Tag/Woche/Monat/Jahr, Alle N, Wochentage. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WiederholenBlatt(start: Wdh?, anker: LocalDateTime, onZu: () -> Unit, onFertig: (Wdh?) -> Unit) {
-    val blatt = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var art by remember { mutableStateOf(start?.art ?: "woche") }
     var alle by remember { mutableStateOf(start?.alle ?: 1) }
     var tage by remember { mutableStateOf(start?.tage?.ifEmpty { null } ?: listOf(anker.dayOfWeek.value)) }
@@ -353,53 +352,44 @@ fun WiederholenBlatt(start: Wdh?, anker: LocalDateTime, onZu: () -> Unit, onFert
         else -> Wdh(art, alle)
     }
 
-    ModalBottomSheet(onDismissRequest = onZu, sheetState = blatt, containerColor = Color.White,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
-        Box {
-            Box(Modifier.fillMaxWidth().height(180.dp).kartenSchimmer())
-            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(22.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Wiederholen", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Tinte, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { onFertig(null) }) { Text("Nie", fontSize = 15.sp, color = Gedaempft) }
+    FensterKarte("Wiederholen", wdhText(ergebnis()), onZu, onFertig = { onFertig(ergebnis()) }) {
+        Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 10.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Row(Modifier.fillMaxWidth().clip(CircleShape).background(Color(0xFFF0F2F1)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                listOf("tag" to "Tag", "woche" to "Woche", "monat" to "Monat", "jahr" to "Jahr").forEach { (k, t) ->
+                    val an = k == art
+                    Box(
+                        Modifier.weight(1f).height(36.dp).then(if (an) Modifier.shadow(2.dp, CircleShape) else Modifier)
+                            .clip(CircleShape).background(if (an) Color.White else Color.Transparent).clickable { art = k },
+                        contentAlignment = Alignment.Center,
+                    ) { Text(t, fontSize = 13.sp, fontWeight = if (an) FontWeight.SemiBold else FontWeight.Medium, color = Tinte) }
                 }
-                Row(Modifier.fillMaxWidth().clip(CircleShape).background(Color(0xFFF0F2F1)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    listOf("tag" to "Tag", "woche" to "Woche", "monat" to "Monat", "jahr" to "Jahr").forEach { (k, t) ->
-                        val an = k == art
-                        Box(
-                            Modifier.weight(1f).height(36.dp).then(if (an) Modifier.shadow(2.dp, CircleShape) else Modifier)
-                                .clip(CircleShape).background(if (an) Color.White else Color.Transparent).clickable { art = k },
-                            contentAlignment = Alignment.Center,
-                        ) { Text(t, fontSize = 13.sp, fontWeight = if (an) FontWeight.SemiBold else FontWeight.Medium, color = Tinte) }
-                    }
-                }
-                val einheit = mapOf("tag" to ("Tag" to "Tage"), "woche" to ("Woche" to "Wochen"), "monat" to ("Monat" to "Monate"), "jahr" to ("Jahr" to "Jahre")).getValue(art)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Alle ", fontSize = 17.sp, color = Tinte)
-                    Text("$alle", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Tinte)
-                    Text(" " + if (alle == 1) einheit.first else einheit.second, fontSize = 17.sp, color = Tinte, modifier = Modifier.weight(1f))
-                    Rund("−") { alle = (alle - 1).coerceAtLeast(1) }
-                    Spacer(Modifier.width(8.dp))
-                    Rund("+") { alle = (alle + 1).coerceAtMost(99) }
-                }
-                if (art == "woche") Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    WOCHENTAGE.forEachIndexed { i, t ->
-                        val n = i + 1
-                        KleinChip(t.take(1), n in tage, rund = true) { tage = if (n in tage) tage - n else tage + n }
-                    }
-                }
-                if (art == "monat") {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        KleinChip("Am ${anker.dayOfMonth}.", nth == 0) { nth = 0 }
-                        listOf(1, 2, 3, 4, -1).forEach { n -> KleinChip(if (n == -1) "Letzter" else "$n.", nth == n) { nth = n } }
-                    }
-                    if (nth != 0) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        WOCHENTAGE.forEachIndexed { i, t -> KleinChip(t.take(1), wt == i + 1, rund = true) { wt = i + 1 } }
-                    }
-                }
-                Text(wdhText(ergebnis()), fontSize = 14.sp, color = PetrolText)
-                FederKnopf("Übernehmen", Modifier.fillMaxWidth()) { onFertig(ergebnis()) }
             }
+            val einheit = mapOf("tag" to ("Tag" to "Tage"), "woche" to ("Woche" to "Wochen"), "monat" to ("Monat" to "Monate"), "jahr" to ("Jahr" to "Jahre")).getValue(art)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Alle ", fontSize = 16.sp, color = Tinte)
+                Text("$alle", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Tinte)
+                Text(" " + if (alle == 1) einheit.first else einheit.second, fontSize = 16.sp, color = Tinte, modifier = Modifier.weight(1f))
+                RundKnopf("−") { alle = (alle - 1).coerceAtLeast(1) }
+                Spacer(Modifier.width(8.dp))
+                RundKnopf("+") { alle = (alle + 1).coerceAtMost(99) }
+            }
+            if (art == "woche") Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                WOCHENTAGE.forEachIndexed { i, t ->
+                    val n = i + 1
+                    KleinChip(t.take(1), n in tage, rund = true) { tage = if (n in tage) tage - n else tage + n }
+                }
+            }
+            if (art == "monat") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    KleinChip("Am ${anker.dayOfMonth}.", nth == 0) { nth = 0 }
+                    listOf(1, 2, 3, 4, -1).forEach { n -> KleinChip(if (n == -1) "Letzter" else "$n.", nth == n) { nth = n } }
+                }
+                if (nth != 0) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    WOCHENTAGE.forEachIndexed { i, t -> KleinChip(t.take(1), wt == i + 1, rund = true) { wt = i + 1 } }
+                }
+            }
+            Text("Nie wiederholen", fontSize = 14.sp, color = Gedaempft,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onFertig(null) }.padding(vertical = 4.dp))
         }
     }
 }
