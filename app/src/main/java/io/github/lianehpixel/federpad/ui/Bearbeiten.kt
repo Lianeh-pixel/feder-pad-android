@@ -354,10 +354,11 @@ fun WiederholenBlatt(start: Wdh?, anker: LocalDateTime, onZu: () -> Unit, onFert
     var tage by remember { mutableStateOf(start?.tage?.ifEmpty { null } ?: listOf(anker.dayOfWeek.value)) }
     var nth by remember { mutableStateOf(start?.nth ?: 0) }
     var wt by remember { mutableStateOf(start?.wt ?: anker.dayOfWeek.value) }
+    var monatsTag by remember { mutableStateOf(start?.tag ?: anker.dayOfMonth) }
 
     fun ergebnis(): Wdh = when (art) {
         "woche" -> Wdh(art, alle, tage = tage.ifEmpty { listOf(anker.dayOfWeek.value) }.sorted())
-        "monat" -> if (nth != 0) Wdh(art, alle, nth = nth, wt = wt) else Wdh(art, alle, tag = anker.dayOfMonth)
+        "monat" -> if (nth != 0) Wdh(art, alle, nth = nth, wt = wt) else Wdh(art, alle, tag = monatsTag)
         else -> Wdh(art, alle)
     }
 
@@ -388,14 +389,12 @@ fun WiederholenBlatt(start: Wdh?, anker: LocalDateTime, onZu: () -> Unit, onFert
                     KleinChip(t.take(1), n in tage, rund = true) { tage = if (n in tage) tage - n else tage + n }
                 }
             }
-            if (art == "monat") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    KleinChip("Am ${anker.dayOfMonth}.", nth == 0) { nth = 0 }
-                    listOf(1, 2, 3, 4, -1).forEach { n -> KleinChip(if (n == -1) "Letzter" else "$n.", nth == n) { nth = n } }
-                }
-                if (nth != 0) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    WOCHENTAGE.forEachIndexed { i, t -> KleinChip(t.take(1), wt == i + 1, rund = true) { wt = i + 1 } }
-                }
+            if (art == "monat") Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Am ", fontSize = 16.sp, color = Tinte)
+                Text("$monatsTag.", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Tinte, modifier = Modifier.weight(1f))
+                RundKnopf("−") { nth = 0; monatsTag = if (monatsTag <= 1) 31 else monatsTag - 1 }
+                Spacer(Modifier.width(8.dp))
+                RundKnopf("+") { nth = 0; monatsTag = if (monatsTag >= 31) 1 else monatsTag + 1 }
             }
             Text("Nie wiederholen", fontSize = 14.sp, color = Gedaempft,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onFertig(null) }.padding(vertical = 4.dp))
