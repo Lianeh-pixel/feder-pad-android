@@ -110,7 +110,7 @@ data class EditorZustand(
             details = details.trim().ifEmpty { null },
             wdh = wdh,
             erinnerung = erinnerung,
-            faellig = if (wdh != null && erinnerung == null) (faellig ?: Wiederholen.text(Wiederholen.jetzt().toLocalDate().atStartOfDay())) else null,
+            faellig = if (erinnerung != null) null else (faellig ?: if (wdh != null) Wiederholen.text(Wiederholen.jetzt().toLocalDate().atStartOfDay()) else null),
             unter = unter.filter { it.titel.isNotBlank() }.map { it.copy(titel = it.titel.trim()) },
         )
     }
@@ -241,11 +241,12 @@ fun Bearbeiten(
                     GruppenZeile(Icons.Rounded.Schedule, Himbeertext, trenner = true, onClick = { zeitWaehlen() }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             val t = Wiederholen.parse(E.erinnerung)
-                            if (t == null) Text("Erinnerung", fontSize = 16.sp, color = Gedaempft, modifier = Modifier.weight(1f))
+                            val tagNur = if (t == null) E.faellig else null
+                            if (t == null && tagNur == null) Text("Datum", fontSize = 16.sp, color = Gedaempft, modifier = Modifier.weight(1f))
                             else {
-                                Text(zeitText(E.erinnerung, mitZeit = false), fontSize = 16.sp, color = Tinte, modifier = Modifier.weight(1f))
-                                Text("${t.hour}:${"%02d".format(t.minute)}", fontSize = 16.sp, color = Gedaempft)
-                                IconButton(onClick = { onAendern(E.copy(erinnerung = null)) }, modifier = Modifier.size(36.dp)) {
+                                Text(zeitText(E.erinnerung ?: tagNur, mitZeit = false), fontSize = 16.sp, color = Tinte, modifier = Modifier.weight(1f))
+                                if (t != null) Text("${t.hour}:${"%02d".format(t.minute)}", fontSize = 16.sp, color = Gedaempft)
+                                IconButton(onClick = { onAendern(E.copy(erinnerung = null, faellig = null)) }, modifier = Modifier.size(36.dp)) {
                                     Icon(Icons.Rounded.Close, "Erinnerung entfernen", tint = Gedaempft, modifier = Modifier.size(18.dp))
                                 }
                             }
@@ -310,7 +311,10 @@ fun Bearbeiten(
         }
     }
 
-    if (termin) TerminDialog(E.erinnerung, onZu = { termin = false }) { t -> termin = false; onAendern(E.copy(erinnerung = t)) }
+    if (termin) TerminDialog(E.erinnerung ?: E.faellig, E.erinnerung != null, onZu = { termin = false }) { t, mitZeit ->
+        termin = false
+        onAendern(if (mitZeit) E.copy(erinnerung = t, faellig = null) else E.copy(erinnerung = null, faellig = t))
+    }
     if (wdhBlatt) WiederholenBlatt(E.wdh, E.anker(), onZu = { wdhBlatt = false }) { w -> wdhBlatt = false; onAendern(E.copy(wdh = w)) }
     if (loeschenFrage) AlertDialog(
         onDismissRequest = { loeschenFrage = false }, containerColor = Color.White, shape = RoundedCornerShape(24.dp),

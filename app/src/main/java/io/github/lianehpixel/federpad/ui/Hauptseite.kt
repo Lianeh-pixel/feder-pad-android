@@ -381,11 +381,11 @@ private fun Chip(name: String, f: Pair<Color, Color>, an: Boolean, zahl: Int, st
 @Composable
 private fun KartenKopf(titel: String, sort: String, onBearbeiten: () -> Unit, onSort: (String) -> Unit, onListenOrdnen: () -> Unit) {
     var menue by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 8.dp, top = 6.dp, bottom = 4.dp).heightIn(min = 44.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Text(titel, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Tinte, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    // Listenname steht schon im Chip oben, hier nur das Menü.
+    Row(Modifier.fillMaxWidth().padding(end = 4.dp).height(36.dp), verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.weight(1f))
         Box {
-            IconButton(onClick = { menue = true }) { Icon(Icons.Rounded.MoreVert, "Liste", tint = Tinte) }
+            IconButton(onClick = { menue = true }) { Icon(Icons.Rounded.MoreVert, "Liste $titel", tint = Gedaempft) }
             DropdownMenu(expanded = menue, onDismissRequest = { menue = false }) {
                 DropdownMenuItem(text = { Text("Meine Reihenfolge") }, onClick = { menue = false; onSort("eigene") },
                     trailingIcon = { if (sort != "datum") Icon(Icons.Rounded.Check, null, tint = Haken) })

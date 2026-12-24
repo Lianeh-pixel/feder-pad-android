@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -102,17 +103,18 @@ fun RundKnopf(t: String, onClick: () -> Unit) {
 /** Datum und Uhrzeit in einem Fenster (Entwurf C): großes Datum oben, Kalender, Uhrzeit mit − und +. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TerminDialog(start: String?, onZu: () -> Unit, onFertig: (String) -> Unit) {
+fun TerminDialog(start: String?, hatZeit: Boolean, onZu: () -> Unit, onFertig: (String, Boolean) -> Unit) {
     val anfang = Wiederholen.parse(start)
     val heute = LocalDate.now()
     var tag by remember { mutableStateOf(anfang?.toLocalDate() ?: heute.plusDays(1)) }
-    var uhr by remember { mutableStateOf(anfang?.toLocalTime() ?: LocalTime.of(9, 0)) }
+    // Keine voreingestellte Uhrzeit: ohne Zeit wird nur der Tag gemerkt (keine Benachrichtigung).
+    var uhr by remember { mutableStateOf<LocalTime?>(if (hatZeit) anfang?.toLocalTime() else null) }
     var monat by remember { mutableStateOf(YearMonth.from(tag)) }
     var uhrWahl by remember { mutableStateOf(false) }
 
     val grossText = "${WOCHENTAGE[tag.dayOfWeek.value - 1]}, ${tag.dayOfMonth}. ${MON_K[tag.monthValue - 1]}" +
         if (tag.year != heute.year) " ${tag.year}" else ""
-    FensterKarte("Erinnerung", grossText, onZu, onFertig = { onFertig(Wiederholen.text(LocalDateTime.of(tag, uhr))) }) {
+    FensterKarte("Erinnerung", grossText, onZu, onFertig = { val u = uhr; onFertig(Wiederholen.text(LocalDateTime.of(tag, u ?: LocalTime.MIDNIGHT)), u != null) }) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { monat = monat.minusMonths(1) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Voriger Monat", tint = Gedaempft) }
             Text("${MONATE[monat.monthValue - 1]} ${monat.year}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Tinte,
@@ -153,19 +155,20 @@ fun TerminDialog(start: String?, onZu: () -> Unit, onFertig: (String) -> Unit) {
         }
         Spacer(Modifier.height(8.dp))
         Box(Modifier.fillMaxWidth().height(1.dp).background(Linie))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Rounded.Schedule, null, tint = Himbeertext, modifier = Modifier.size(22.dp))
-            Text("Uhrzeit", fontSize = 15.sp, color = Tinte, modifier = Modifier.weight(1f))
-            RundKnopf("−") { uhr = uhr.minusMinutes(15) }
-            Text("${uhr.hour}:${"%02d".format(uhr.minute)}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Tinte,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { uhrWahl = true }.padding(horizontal = 6.dp, vertical = 4.dp))
-            RundKnopf("+") { uhr = uhr.plusMinutes(15) }
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { uhrWahl = true }.padding(start = 22.dp, end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val u = uhr
+            Icon(Icons.Rounded.Schedule, null, tint = if (u != null) Himbeertext else Gedaempft, modifier = Modifier.size(22.dp))
+            if (u == null) Text("Zeit festlegen", fontSize = 15.sp, color = Gedaempft, modifier = Modifier.weight(1f))
+            else {
+                Text("${u.hour}:${"%02d".format(u.minute)}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Tinte, modifier = Modifier.weight(1f))
+                IconButton(onClick = { uhr = null }) { Icon(Icons.Rounded.Close, "Zeit entfernen", tint = Gedaempft, modifier = Modifier.size(18.dp)) }
+            }
         }
     }
 
     if (uhrWahl) {
-        val zeitState = rememberTimePickerState(initialHour = uhr.hour, initialMinute = uhr.minute, is24Hour = true)
+        val zeitState = rememberTimePickerState(initialHour = uhr?.hour ?: 9, initialMinute = uhr?.minute ?: 0, is24Hour = true)
         AlertDialog(
             onDismissRequest = { uhrWahl = false },
             containerColor = Color.White, shape = RoundedCornerShape(28.dp),

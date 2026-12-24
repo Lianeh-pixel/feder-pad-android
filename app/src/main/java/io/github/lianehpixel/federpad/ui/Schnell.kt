@@ -86,6 +86,7 @@ fun SchnellEingabe(onZu: () -> Unit, onSpeichern: (Aufgabe) -> Unit) {
     var titel by remember { mutableStateOf("") }
     var details by remember { mutableStateOf<String?>(null) }
     var erinnerung by remember { mutableStateOf<String?>(null) }
+    var nurTag by remember { mutableStateOf<String?>(null) }
     var wdh by remember { mutableStateOf<Wdh?>(null) }
     var termin by remember { mutableStateOf(false) }
     var wdhBlatt by remember { mutableStateOf(false) }
@@ -122,7 +123,7 @@ fun SchnellEingabe(onZu: () -> Unit, onSpeichern: (Aufgabe) -> Unit) {
         onSpeichern(Aufgabe(
             id = neueId(), titel = titel.trim(), details = details?.trim()?.ifEmpty { null },
             erinnerung = erinnerung, wdh = wdh,
-            faellig = if (wdh != null && erinnerung == null) Wiederholen.text(jetzt.toLocalDate().atStartOfDay()) else null,
+            faellig = if (erinnerung != null) null else (nurTag ?: if (wdh != null) Wiederholen.text(jetzt.toLocalDate().atStartOfDay()) else null),
         ))
     }
 
@@ -147,10 +148,10 @@ fun SchnellEingabe(onZu: () -> Unit, onSpeichern: (Aufgabe) -> Unit) {
                 }
                 LaunchedEffect(Unit) { runCatching { detailFokus.requestFocus() } }
             }
-            if (erinnerung != null || wdh != null) {
+            if (erinnerung != null || nurTag != null || wdh != null) {
                 Spacer(Modifier.size(14.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    erinnerung?.let { Marke(zeitText(it), Himbeertext) { erinnerung = null } }
+                    (erinnerung ?: nurTag)?.let { Marke(zeitText(it), Himbeertext) { erinnerung = null; nurTag = null } }
                     wdh?.let { Marke(wdhText(it), PetrolText) { wdh = null } }
                 }
             }
@@ -159,7 +160,7 @@ fun SchnellEingabe(onZu: () -> Unit, onSpeichern: (Aufgabe) -> Unit) {
                     Icon(Icons.AutoMirrored.Rounded.Notes, "Details", tint = if (details != null) PetrolText else Gedaempft)
                 }
                 IconButton(onClick = { fensterAuf { termin = true } }) {
-                    Icon(Icons.Rounded.Schedule, "Datum und Uhrzeit", tint = if (erinnerung != null) Himbeertext else Gedaempft)
+                    Icon(Icons.Rounded.Schedule, "Datum und Uhrzeit", tint = if (erinnerung != null || nurTag != null) Himbeertext else Gedaempft)
                 }
                 IconButton(onClick = { fensterAuf { wdhBlatt = true } }) {
                     Icon(Icons.Rounded.Repeat, "Wiederholen", tint = if (wdh != null) PetrolText else Gedaempft)
@@ -173,8 +174,11 @@ fun SchnellEingabe(onZu: () -> Unit, onSpeichern: (Aufgabe) -> Unit) {
         }
     }
 
-    if (termin) TerminDialog(erinnerung, onZu = { termin = false; fensterZu() }) { erinnerung = it; termin = false; fensterZu() }
-    if (wdhBlatt) WiederholenBlatt(wdh, Wiederholen.parse(erinnerung) ?: Wiederholen.jetzt(), onZu = { wdhBlatt = false; fensterZu() }) { w ->
+    if (termin) TerminDialog(erinnerung ?: nurTag, erinnerung != null, onZu = { termin = false; fensterZu() }) { t, mitZeit ->
+        if (mitZeit) { erinnerung = t; nurTag = null } else { erinnerung = null; nurTag = t }
+        termin = false; fensterZu()
+    }
+    if (wdhBlatt) WiederholenBlatt(wdh, Wiederholen.parse(erinnerung ?: nurTag) ?: Wiederholen.jetzt(), onZu = { wdhBlatt = false; fensterZu() }) { w ->
         wdh = w; wdhBlatt = false; fensterZu()
     }
 }
