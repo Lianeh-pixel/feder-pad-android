@@ -28,8 +28,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Unterer Rand (Navigationsleiste) weiß statt grau
-        enableEdgeToEdge(navigationBarStyle = androidx.activity.SystemBarStyle.light(android.graphics.Color.WHITE, android.graphics.Color.WHITE))
+        // Unterer Rand durchsichtig: der App-Hintergrund läuft nahtlos darunter weiter
+        enableEdgeToEdge(navigationBarStyle = androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         Erinnerungen.kanal(this)
         Erinnerungen.arbeitPlanen(this)
@@ -39,11 +39,6 @@ class MainActivity : ComponentActivity() {
             FederTheme {
                 androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
                     FederPadApp(this@MainActivity)
-                    androidx.compose.foundation.layout.Box(
-                        androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter).fillMaxWidth()
-                            .windowInsetsBottomHeight(androidx.compose.foundation.layout.WindowInsets.navigationBars)
-                            .background(androidx.compose.ui.graphics.Color.White)
-                    )
                 }
             }
         }
