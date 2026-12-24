@@ -56,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -197,7 +198,11 @@ fun Bearbeiten(
     BackHandler { zurueck() }
 
     // Tastatur sofort weg, dann das Fenster – die Seite bleibt dabei stehen.
-    fun fensterAuf(was: () -> Unit) { tastatur?.hide(); fokusM.clearFocus(); was() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    fun fensterAuf(was: () -> Unit) {
+        was()
+        scope.launch { kotlinx.coroutines.delay(120); tastatur?.hide(); fokusM.clearFocus() }
+    }
     fun zeitWaehlen() = fensterAuf { termin = true }
 
     Box(

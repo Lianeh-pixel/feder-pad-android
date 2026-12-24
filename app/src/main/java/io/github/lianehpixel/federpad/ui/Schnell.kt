@@ -39,6 +39,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,6 +97,7 @@ fun SchnellEingabe(onZu: () -> Unit, onSpeichern: (Aufgabe) -> Unit) {
     val detailFokus = remember { FocusRequester() }
     val tastatur = LocalSoftwareKeyboardController.current
     val fokus = LocalFocusManager.current
+    val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { runCatching { titelFokus.requestFocus() } }
     BackHandler { onZu() }
 
@@ -112,7 +116,9 @@ fun SchnellEingabe(onZu: () -> Unit, onSpeichern: (Aufgabe) -> Unit) {
 
     fun fensterAuf(was: () -> Unit) {
         if (tastaturHoehe > 0.dp) fest = tastaturHoehe
-        tastatur?.hide(); fokus.clearFocus(); was()
+        // Erst das Fenster (mit Abdunklung), dann geht die Tastatur dahinter weg – wirkt ruhiger.
+        was()
+        scope.launch { delay(120); tastatur?.hide() }
     }
     fun fensterZu() {
         if (fest != null) { runCatching { (if (details != null) detailFokus else titelFokus).requestFocus() }; tastatur?.show() }
