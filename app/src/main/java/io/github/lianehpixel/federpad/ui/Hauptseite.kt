@@ -246,10 +246,13 @@ fun FederPadApp(act: MainActivity) {
                 if (listen.isNotEmpty()) {
                     Box(
                         Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 16.dp).size(60.dp)
-                            .shadow(8.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(Color(0xFFD6EBEA))
+                            .shadow(3.dp, CircleShape, ambientColor = Color(0x2217797E), spotColor = Color(0x3317797E)).clip(CircleShape)
+                            .background(Color.White.copy(alpha = .45f))
+                            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0x3317797E), Color(0x2E23946F), Color(0x33A8324F))))
+                            .border(BorderStroke(1.5.dp, androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0x9917797E), Color(0x99A8324F)))), CircleShape)
                             .clickable { editor = EditorZustand.neu(auswahl ?: listen.first().datei) },
                         contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.Rounded.Add, "Neue Aufgabe", tint = Tinte, modifier = Modifier.size(26.dp)) }
+                    ) { Icon(Icons.Rounded.Add, "Neue Aufgabe", tint = PetrolText, modifier = Modifier.size(28.dp)) }
                 }
             }
             Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
