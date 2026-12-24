@@ -206,20 +206,25 @@ fun FederPadApp(act: MainActivity) {
                     LazyColumn(Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp),
                         contentPadding = PaddingValues(top = 14.dp, bottom = 96.dp)) {
                         item {
-                            Column(
+                            Box(
                                 Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(22.dp), ambientColor = Color(0x10000000), spotColor = Color(0x18000000))
-                                    .clip(RoundedCornerShape(22.dp)).kartenSchimmer().padding(top = 10.dp, bottom = 8.dp)
+                                    .clip(RoundedCornerShape(22.dp)).kartenSchimmer()
                             ) {
-                                KartenKopf(titel = liste.name, sort = liste.sort,
-                                    onBearbeiten = { listeDlg = ListeDlg(liste.datei, liste.name, liste.farbe) },
-                                    onSort = { s -> tun { pad.sortieren(liste.datei, s) } },
-                                    onListenOrdnen = { listenOrdnen = true })
+                              // Menü schwebt oben rechts in der Karte, keine eigene Zeile.
+                              Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp).heightIn(min = 48.dp)) {
                                 ZiehSpalte(offen, schluessel = { it.a.id }, aktiv = liste.sort != "datum",
                                     onFertig = { neu -> tun { pad.ordnen(liste.datei, neu.map { it.a.id } + fertig.map { it.a.id }) } }) { e ->
                                     AufgabeMitUnter(e,
                                         onHaken = { id -> tun { pad.abhaken(e.l.datei, id) } },
                                         onOeffnen = { editor = EditorZustand.aus(e.a, e.l.datei) })
                                 }
+                              }
+                              Box(Modifier.align(Alignment.TopEnd)) {
+                                KartenKopf(titel = liste.name, sort = liste.sort,
+                                    onBearbeiten = { listeDlg = ListeDlg(liste.datei, liste.name, liste.farbe) },
+                                    onSort = { s -> tun { pad.sortieren(liste.datei, s) } },
+                                    onListenOrdnen = { listenOrdnen = true })
+                              }
                             }
                         }
                         if (fertig.isNotEmpty()) item {
@@ -382,8 +387,7 @@ private fun Chip(name: String, f: Pair<Color, Color>, an: Boolean, zahl: Int, st
 private fun KartenKopf(titel: String, sort: String, onBearbeiten: () -> Unit, onSort: (String) -> Unit, onListenOrdnen: () -> Unit) {
     var menue by remember { mutableStateOf(false) }
     // Listenname steht schon im Chip oben, hier nur das Menü.
-    Row(Modifier.fillMaxWidth().padding(end = 4.dp).height(36.dp), verticalAlignment = Alignment.CenterVertically) {
-        Spacer(Modifier.weight(1f))
+    Row(Modifier.padding(top = 2.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Box {
             IconButton(onClick = { menue = true }) { Icon(Icons.Rounded.MoreVert, "Liste $titel", tint = Gedaempft) }
             DropdownMenu(expanded = menue, onDismissRequest = { menue = false }) {
@@ -491,7 +495,7 @@ private fun AufgabeZeile(e: Eintrag, zeigeListe: Boolean, onHaken: () -> Unit, o
     val wt = wdhText(a.wdh)
     val er = zeitText(a.erinnerung)
     val fa = if (er.isEmpty() && a.faellig != null) zeitText(a.faellig, false) else ""
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onOeffnen).padding(start = 20.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(onClick = onOeffnen).padding(start = 20.dp, end = 48.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Box(
             Modifier.size(24.dp).clip(CircleShape)
@@ -499,7 +503,7 @@ private fun AufgabeZeile(e: Eintrag, zeigeListe: Boolean, onHaken: () -> Unit, o
                 .clickable(onClick = onHaken),
             contentAlignment = Alignment.Center,
         ) { if (a.erledigt) Icon(Icons.Rounded.Check, "Erledigt", tint = Color.White, modifier = Modifier.size(15.dp)) }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(a.titel, fontSize = 17.sp, lineHeight = 22.sp,
                 color = if (a.erledigt) Gedaempft else Tinte,
                 textDecoration = if (a.erledigt) TextDecoration.LineThrough else null)
