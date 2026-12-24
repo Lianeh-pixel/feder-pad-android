@@ -241,23 +241,19 @@ fun Bearbeiten(
                             }
                         }
                     }
-                    IconButton(onClick = { onAendern(E.copy(stern = !E.stern)) }) {
-                        if (E.stern) Icon(Icons.Rounded.Star, "Markierung entfernen", tint = Ocker)
-                        else Icon(Icons.Rounded.StarBorder, "Markieren", tint = Color(0xFF7D8786))
-                    }
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Beschriftung("Titel")
-                    Feld(E.titel, { onAendern(E.copy(titel = it)) }, gross = true, platzhalter = "Was ist zu tun?", fokus = fokus)
+                    Feld(E.titel, { onAendern(E.copy(titel = it)) }, gross = true, platzhalter = "", fokus = fokus)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Beschriftung("Details (klein, wenn nötig)")
-                    Feld(E.details, { onAendern(E.copy(details = it)) }, gross = false, platzhalter = "Optional")
+                    Beschriftung("Details")
+                    Feld(E.details, { onAendern(E.copy(details = it)) }, gross = false, platzhalter = "")
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Beschriftung("Wiederholen", "„Eigene“ z. B. für jeden 2. Mittwoch")
+                    Beschriftung("Wiederholen")
                     Segment(listOf("nie" to "Nie", "tag" to "Tag", "woche" to "Woche", "monat" to "Monat", "jahr" to "Jahr", "eigene" to "Eigene"), E.modus) { k ->
                         onAendern(when (k) {
                             "eigene" -> E.copy(modus = k, alle = if (E.alle < 2 && E.nth == 0) 2 else E.alle)
@@ -317,7 +313,7 @@ fun Bearbeiten(
                             IconButton(onClick = { onAendern(E.copy(erinnerung = null)) }, modifier = Modifier.size(32.dp)) {
                                 Icon(Icons.Rounded.Close, "Erinnerung entfernen", tint = Gedaempft, modifier = Modifier.size(18.dp))
                             }
-                        } else Text("ändern", fontSize = 13.sp, color = Gedaempft)
+                        }
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         val j = Wiederholen.jetzt()
@@ -368,7 +364,7 @@ fun ListeDialog(d: ListeDlg, onZu: () -> Unit, onSpeichern: (String, String) -> 
             Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Beschriftung("Name")
-                    Feld(name, { name = it }, gross = true, platzhalter = "z. B. Einkaufen", fokus = fokus)
+                    Feld(name, { name = it }, gross = true, platzhalter = "", fokus = fokus)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Beschriftung("Farbe")
@@ -383,7 +379,7 @@ fun ListeDialog(d: ListeDlg, onZu: () -> Unit, onSpeichern: (String, String) -> 
                     }
                 }
                 if (d.datei != null) TextButton(onClick = { if (sicher) onLoeschen() else sicher = true }) {
-                    Text(if (sicher) "Wirklich löschen? Alle Aufgaben darin gehen verloren." else "Liste löschen", color = Himbeertext)
+                    Text(if (sicher) "Wirklich löschen?" else "Liste löschen", color = Himbeertext)
                 }
             }
         },

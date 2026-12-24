@@ -32,6 +32,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -110,7 +112,7 @@ fun FederPadApp(act: MainActivity) {
         scope.launch {
             val neu = withContext(Dispatchers.IO) { runCatching { pad.listen() }.getOrElse { emptyList() } }
             listen = neu
-            if (auswahl != MARKIERT && neu.none { it.datei == auswahl }) auswahl = neu.firstOrNull()?.datei ?: MARKIERT
+            if (neu.none { it.datei == auswahl }) auswahl = neu.firstOrNull()?.datei
         }
     }
 
@@ -127,7 +129,7 @@ fun FederPadApp(act: MainActivity) {
         if (uri != null) {
             pad.ablage.ordnerMerken(uri)
             bereit = pad.ablage.bereit
-            if (!bereit) melden("In diesen Ordner kann Feder Pad nicht schreiben.")
+            if (!bereit) melden("In diesen Ordner kann Feder Note nicht schreiben.")
             laden()
             scope.launch(Dispatchers.IO) { runCatching { io.github.lianehpixel.federpad.daten.Erinnerungen.planen(ctx) } }
         }
@@ -150,7 +152,7 @@ fun FederPadApp(act: MainActivity) {
     LaunchedEffect(geteilt, listen) {
         if (geteilt != null && bereit && listen.isNotEmpty() && editor == null) {
             val zeilen = geteilt.lines()
-            val ziel = auswahl?.takeIf { it != MARKIERT } ?: listen.first().datei
+            val ziel = auswahl ?: listen.first().datei
             editor = EditorZustand.neu(ziel).copy(titel = zeilen.first().take(200), details = zeilen.drop(1).joinToString(" ").trim())
             act.geteilt.value = null
         }
@@ -161,71 +163,63 @@ fun FederPadApp(act: MainActivity) {
         return
     }
 
-    val aktuelle = listen.firstOrNull { it.datei == auswahl }
-    val istStern = auswahl == MARKIERT
-    val eintraege: List<Eintrag> =
-        if (istStern) listen.flatMap { l -> l.aufgaben.filter { it.stern }.map { Eintrag(it, l) } }
-        else aktuelle?.aufgaben?.map { Eintrag(it, aktuelle) } ?: emptyList()
-    val offen = eintraege.filter { !it.a.erledigt }
-    val fertig = eintraege.filter { it.a.erledigt }
+    val seiten = rememberPagerState { listen.size }
+    // Gewählte Liste und Seite im Wischbereich gleich halten.
+    LaunchedEffect(seiten.settledPage, listen) {
+        listen.getOrNull(seiten.settledPage)?.let { if (it.datei != auswahl) { auswahl = it.datei; erledigtAuf = false } }
+    }
+    LaunchedEffect(auswahl, listen) {
+        val i = listen.indexOfFirst { it.datei == auswahl }
+        if (i >= 0 && i != seiten.currentPage && !seiten.isScrollInProgress) seiten.animateScrollToPage(i)
+    }
 
     Box(Modifier.fillMaxSize().background(Grund)) {
         SchimmerFlaeche()
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Kopf(onOrdner = { waehler.launch(pad.ablage.ordnerUri ?: startOrdner) }, ordner = pad.ablage.ordnerName())
             ListenChips(listen, auswahl,
-                onWahl = { auswahl = it; erledigtAuf = false },
+                onWahl = { d -> auswahl = d; erledigtAuf = false },
                 onNeu = { listeDlg = ListeDlg(null, "", FARB_REIHE[listen.size % FARB_REIHE.size]) })
-            Box(Modifier.weight(1f).fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 14.dp)) {
-                val lz = rememberLazyListState()
-                LazyColumn(state = lz, contentPadding = PaddingValues(bottom = 96.dp)) {
-                    item {
-                        Column(
-                            Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(22.dp), ambientColor = Color(0x10000000), spotColor = Color(0x18000000))
-                                .clip(RoundedCornerShape(22.dp)).kartenSchimmer().padding(top = 10.dp, bottom = 8.dp)
-                        ) {
-                            KartenKopf(
-                                titel = if (istStern) "Markiert" else aktuelle?.name ?: "Noch keine Liste",
-                                zeigMenue = !istStern && aktuelle != null,
-                                onBearbeiten = { aktuelle?.let { listeDlg = ListeDlg(it.datei, it.name, it.farbe) } },
-                            )
-                            if (listen.isEmpty()) {
-                                Text("Lege mit dem Plus oben rechts neben den Listen deine erste Liste an.",
-                                    color = Gedaempft, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp))
-                            } else if (offen.isEmpty()) {
-                                Text(if (istStern) "Noch nichts markiert. Tippe bei einer Aufgabe auf den Stern." else "Alles erledigt.",
-                                    color = Gedaempft, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp))
-                            }
-                            offen.forEach { e ->
-                                AufgabeZeile(e, zeigeListe = istStern,
-                                    onHaken = {
-                                        tun {
-                                            val neu = pad.abhaken(e.l.datei, e.a.id)
-                                            if (neu != null) scope.launch { melden("Erledigt. Nächstes Mal: " + zeitText(io.github.lianehpixel.federpad.daten.Wiederholen.text(neu))) }
-                                        }
-                                    },
-                                    onStern = { tun { pad.aufgabeSpeichern(e.l.datei, e.l.datei, e.a.copy(stern = !e.a.stern)) } },
-                                    onOeffnen = { editor = EditorZustand.aus(e.a, e.l.datei) })
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                HorizontalPager(state = seiten, modifier = Modifier.fillMaxSize(), key = { listen.getOrNull(it)?.datei ?: it },
+                    beyondViewportPageCount = 1) { seite ->
+                    val liste = listen.getOrNull(seite) ?: return@HorizontalPager
+                    val eintraege = liste.aufgaben.map { Eintrag(it, liste) }
+                    val offen = eintraege.filter { !it.a.erledigt }
+                    val fertig = eintraege.filter { it.a.erledigt }
+                    LazyColumn(Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp),
+                        contentPadding = PaddingValues(top = 14.dp, bottom = 96.dp)) {
+                        item {
+                            Column(
+                                Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(22.dp), ambientColor = Color(0x10000000), spotColor = Color(0x18000000))
+                                    .clip(RoundedCornerShape(22.dp)).kartenSchimmer().padding(top = 10.dp, bottom = 8.dp)
+                            ) {
+                                KartenKopf(titel = liste.name, zeigMenue = true,
+                                    onBearbeiten = { listeDlg = ListeDlg(liste.datei, liste.name, liste.farbe) })
+                                offen.forEach { e ->
+                                    AufgabeZeile(e, zeigeListe = false,
+                                        onHaken = { tun { pad.abhaken(e.l.datei, e.a.id) } },
+                                        onOeffnen = { editor = EditorZustand.aus(e.a, e.l.datei) })
+                                }
                             }
                         }
-                    }
-                    if (fertig.isNotEmpty()) item {
-                        Spacer(Modifier.height(12.dp))
-                        Column(
-                            Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(22.dp), ambientColor = Color(0x10000000), spotColor = Color(0x18000000))
-                                .clip(RoundedCornerShape(22.dp)).background(Color.White.copy(alpha = .94f))
-                        ) {
-                            Row(Modifier.fillMaxWidth().height(64.dp).clickable { erledigtAuf = !erledigtAuf }.padding(horizontal = 22.dp),
-                                verticalAlignment = Alignment.CenterVertically) {
-                                Text("Erledigt (${fertig.size})", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Tinte, modifier = Modifier.weight(1f))
-                                Icon(if (erledigtAuf) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = Tinte)
-                            }
-                            if (erledigtAuf) Column(Modifier.padding(bottom = 8.dp)) {
-                                fertig.forEach { e ->
-                                    AufgabeZeile(e, zeigeListe = istStern,
-                                        onHaken = { tun { pad.abhaken(e.l.datei, e.a.id) } },
-                                        onStern = { tun { pad.aufgabeSpeichern(e.l.datei, e.l.datei, e.a.copy(stern = !e.a.stern)) } },
-                                        onOeffnen = { editor = EditorZustand.aus(e.a, e.l.datei) })
+                        if (fertig.isNotEmpty()) item {
+                            Spacer(Modifier.height(12.dp))
+                            Column(
+                                Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(22.dp), ambientColor = Color(0x10000000), spotColor = Color(0x18000000))
+                                    .clip(RoundedCornerShape(22.dp)).background(Color.White.copy(alpha = .94f))
+                            ) {
+                                Row(Modifier.fillMaxWidth().height(64.dp).clickable { erledigtAuf = !erledigtAuf }.padding(horizontal = 22.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Erledigt (${fertig.size})", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Tinte, modifier = Modifier.weight(1f))
+                                    Icon(if (erledigtAuf) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = Tinte)
+                                }
+                                if (erledigtAuf) Column(Modifier.padding(bottom = 8.dp)) {
+                                    fertig.forEach { e ->
+                                        AufgabeZeile(e, zeigeListe = false,
+                                            onHaken = { tun { pad.abhaken(e.l.datei, e.a.id) } },
+                                            onOeffnen = { editor = EditorZustand.aus(e.a, e.l.datei) })
+                                    }
                                 }
                             }
                         }
@@ -233,9 +227,9 @@ fun FederPadApp(act: MainActivity) {
                 }
                 if (listen.isNotEmpty()) {
                     Box(
-                        Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 16.dp).size(60.dp)
+                        Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 16.dp).size(60.dp)
                             .shadow(8.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(Color(0xFFD6EBEA))
-                            .clickable { editor = EditorZustand.neu(if (istStern) listen.first().datei else auswahl ?: listen.first().datei).copy(stern = istStern) },
+                            .clickable { editor = EditorZustand.neu(auswahl ?: listen.first().datei) },
                         contentAlignment = Alignment.Center,
                     ) { Icon(Icons.Rounded.Add, "Neue Aufgabe", tint = Tinte, modifier = Modifier.size(26.dp)) }
                 }
@@ -243,7 +237,7 @@ fun FederPadApp(act: MainActivity) {
             Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Check, null, tint = Color(0xFF1B8C91), modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("In HiDrive › Notizen · Files gleicht ab", fontSize = 12.5.sp, color = Gedaempft)
+                Text("In HiDrive gespeichert", fontSize = 12.5.sp, color = Gedaempft)
             }
         }
     }
@@ -281,18 +275,8 @@ private fun Willkommen(onWaehlen: () -> Unit) {
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Image(painterResource(R.drawable.logo), null, Modifier.size(96.dp))
             Spacer(Modifier.height(20.dp))
-            Text("Feder Pad", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Tinte)
-            Spacer(Modifier.height(16.dp))
-            Surface(shape = RoundedCornerShape(22.dp), color = Color.White.copy(alpha = .94f), shadowElevation = 2.dp) {
-                Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Einmal den Ordner wählen", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Tinte)
-                    Text("Wähle auf dem Handy den Ordner HiDrive › Notizen. Gibt es ihn noch nicht, lege ihn im Auswahlfenster mit „Neuer Ordner“ an.",
-                        fontSize = 15.sp, color = Gedaempft)
-                    Text("In der App Files hakst du „Notizen“ zum Abgleich an. Dann siehst du hier dieselben Listen wie auf dem Laptop.",
-                        fontSize = 15.sp, color = Gedaempft)
-                }
-            }
-            Spacer(Modifier.height(24.dp))
+            Text("Feder Note", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Tinte)
+            Spacer(Modifier.height(32.dp))
             Button(onClick = onWaehlen, modifier = Modifier.fillMaxWidth().height(52.dp), shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(containerColor = Tinte)) {
                 Text("Ordner wählen", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
@@ -305,12 +289,11 @@ private fun Willkommen(onWaehlen: () -> Unit) {
 private fun Kopf(onOrdner: () -> Unit, ordner: String) {
     var menue by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().height(64.dp).padding(start = 8.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(52.dp), contentAlignment = Alignment.Center) { Image(painterResource(R.drawable.logo), null, Modifier.size(30.dp)) }
-        Text("Feder Pad", Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Tinte)
+        Spacer(Modifier.width(52.dp))
+        Text("Feder Note", Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Tinte)
         Box(Modifier.width(52.dp), contentAlignment = Alignment.Center) {
             IconButton(onClick = { menue = true }) { Icon(Icons.Rounded.MoreVert, "Einstellungen", tint = Tinte) }
             DropdownMenu(expanded = menue, onDismissRequest = { menue = false }) {
-                DropdownMenuItem(text = { Text("Ordner: " + ordner.ifEmpty { "–" }, color = Gedaempft, fontSize = 13.sp) }, onClick = {}, enabled = false)
                 DropdownMenuItem(text = { Text("Anderen Ordner wählen") }, onClick = { menue = false; onOrdner() })
             }
         }
@@ -319,9 +302,12 @@ private fun Kopf(onOrdner: () -> Unit, ordner: String) {
 
 @Composable
 private fun ListenChips(listen: List<Liste>, auswahl: String?, onWahl: (String) -> Unit, onNeu: () -> Unit) {
-    val markiert = listen.sumOf { l -> l.aufgaben.count { it.stern && !it.erledigt } }
-    LazyRow(contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Chip("Markiert", STERN_FARBEN, auswahl == MARKIERT, markiert, stern = true) { onWahl(MARKIERT) } }
+    val reihe = rememberLazyListState()
+    LaunchedEffect(auswahl) {
+        val i = listen.indexOfFirst { it.datei == auswahl }
+        if (i >= 0) reihe.animateScrollToItem(i)
+    }
+    LazyRow(state = reihe, contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(listen, key = { it.datei }) { l ->
             val erin = l.aufgaben.count { !it.erledigt && it.erinnerung != null }
             Chip(l.name, farben(l.farbe), auswahl == l.datei, erin) { onWahl(l.datei) }
@@ -369,12 +355,12 @@ private fun KartenKopf(titel: String, zeigMenue: Boolean, onBearbeiten: () -> Un
 }
 
 @Composable
-private fun AufgabeZeile(e: Eintrag, zeigeListe: Boolean, onHaken: () -> Unit, onStern: () -> Unit, onOeffnen: () -> Unit) {
+private fun AufgabeZeile(e: Eintrag, zeigeListe: Boolean, onHaken: () -> Unit, onOeffnen: () -> Unit) {
     val a = e.a
     val wt = wdhText(a.wdh)
     val er = zeitText(a.erinnerung)
     val fa = if (er.isEmpty() && a.faellig != null) zeitText(a.faellig, false) else ""
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onOeffnen).padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onOeffnen).padding(start = 20.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Box(
             Modifier.size(24.dp).clip(CircleShape)
@@ -394,10 +380,6 @@ private fun AufgabeZeile(e: Eintrag, zeigeListe: Boolean, onHaken: () -> Unit, o
                 if (er.isNotEmpty()) MetaText(er, Himbeertext, icon = Icons.Rounded.NotificationsNone)
                 if (fa.isNotEmpty()) MetaText("fällig $fa", PetrolText)
             }
-        }
-        IconButton(onClick = onStern, modifier = Modifier.size(44.dp)) {
-            if (a.stern) Icon(Icons.Rounded.Star, "Markierung entfernen", tint = Ocker, modifier = Modifier.size(22.dp))
-            else Icon(Icons.Rounded.StarBorder, "Markieren", tint = Color(0xFF7D8786), modifier = Modifier.size(22.dp))
         }
     }
 }

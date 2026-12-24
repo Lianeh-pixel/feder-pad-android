@@ -40,12 +40,12 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
           mkdir -p ausgabe
-          cp app/build/outputs/apk/release/*.apk "ausgabe/FederPad-1.0.$PAD_VERSION_CODE.apk"
+          cp app/build/outputs/apk/release/*.apk "ausgabe/FederNote-1.0.$PAD_VERSION_CODE.apk"
 
       - name: APK hochladen
         uses: actions/upload-artifact@v4
         with:
-          name: FederPad-APK
+          name: FederNote-APK
           path: ausgabe/*.apk
 
       - name: Download-Seite aktualisieren
@@ -53,5 +53,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete neueste --yes --cleanup-tag || true
-          gh release create neueste ausgabe/*.apk --title "Feder Pad (neueste Version)" \
-            --notes "Neueste Version von Feder Pad. Auf dem Handy die APK herunterladen und öffnen." --latest
+          gh release create neueste ausgabe/*.apk --title "Feder Note (neueste Version)" \
+            --notes "Neueste Version von Feder Note. Auf dem Handy die APK herunterladen und öffnen." --latest

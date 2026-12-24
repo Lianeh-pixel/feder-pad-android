@@ -5,9 +5,9 @@ import org.json.JSONObject
 import java.security.SecureRandom
 
 /**
- * Gleiches Dateiformat wie Feder Pad auf dem Laptop:
+ * Gleiches Dateiformat wie Feder Note auf dem Laptop:
  *
- *   <!-- feder-pad {"farbe": "petrol", "pos": 0} -->
+ *   <!-- feder-note {"farbe": "petrol", "pos": 0} -->
  *   # Haushalt
  *
  *   - [ ] Pflanzen gießen <!-- {"id": "a1", "details": "…", "wdh": {"art": "tag", "alle": 3}} -->
@@ -53,7 +53,7 @@ fun neueId(): String = ByteArray(4).also { SecureRandom().nextBytes(it) }.joinTo
 fun dateiname(name: String): String = (name.replace(Regex("[\\\\/:*?\"<>|]"), "").trim().ifEmpty { "Liste" }) + ".md"
 
 object Format {
-    private val KOPF = Regex("^<!--\\s*feder-pad\\s+(\\{.*\\})\\s*-->\\s*$")
+    private val KOPF = Regex("^<!--\\s*feder-(?:note|pad)\\s+(\\{.*\\})\\s*-->\\s*$")
     private val AUFGABE = Regex("^\\s*[-*] \\[( |x|X)\\] (.*?)(?:\\s*<!--\\s*(\\{.*\\})\\s*-->)?\\s*$")
     private val TITEL = Regex("^#\\s+(.+?)\\s*$")
 
@@ -111,7 +111,7 @@ object Format {
 
     fun schreiben(l: Liste): String {
         val sb = StringBuilder()
-        sb.append("<!-- feder-pad ").append(obj(listOf("farbe" to l.farbe, "pos" to l.pos))).append(" -->\n")
+        sb.append("<!-- feder-note ").append(obj(listOf("farbe" to l.farbe, "pos" to l.pos))).append(" -->\n")
         sb.append("# ").append(l.name).append("\n\n")
         for (a in l.aufgaben) {
             val meta = mutableListOf<Pair<String, Any>>("id" to a.id)
