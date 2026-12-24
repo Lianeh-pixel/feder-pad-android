@@ -92,6 +92,7 @@ fun SchimmerFlaeche(hoehe: Dp = 640.dp) {
 
 private val WT = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 private val WT_LANG = listOf("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
+private val MON_LANG = listOf("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember")
 private val MON = listOf("Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez.")
 val WOCHENTAGE = WT
 val WOCHENTAGE_LANG = WT_LANG
@@ -127,7 +128,7 @@ fun wdhText(w: Wdh?): String {
             val o = if (w.nth == -1) "letzten" else "${w.nth}."
             (if (n == 1) "Jeden $o " else "Alle $n Monate am $o ") + WT_LANG[(w.wt ?: 1) - 1]
         } else (if (n == 1) "Monatlich" else "Alle $n Monate") + (w.tag?.let { " am $it." } ?: "")
-        "jahr" -> if (n == 1) "Jährlich" else "Alle $n Jahre"
+        "jahr" -> (if (n == 1) "Jährlich" else "Alle $n Jahre") + if (w.tag != null && w.monat != null) " am ${w.tag}. ${MON_LANG[w.monat - 1]}" else ""
         else -> ""
     }
 }

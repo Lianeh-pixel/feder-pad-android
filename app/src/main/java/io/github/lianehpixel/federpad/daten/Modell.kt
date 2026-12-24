@@ -21,6 +21,7 @@ data class Wdh(
     val tag: Int? = null,
     val nth: Int? = null,
     val wt: Int? = null,
+    val monat: Int? = null,
 )
 
 data class Aufgabe(
@@ -99,6 +100,7 @@ object Format {
                             tag = if (w.has("tag") && !w.isNull("tag")) w.optInt("tag") else null,
                             nth = if (w.has("nth") && !w.isNull("nth") && w.optInt("nth") != 0) w.optInt("nth") else null,
                             wt = if (w.has("wt") && !w.isNull("wt") && w.optInt("wt") != 0) w.optInt("wt") else null,
+                            monat = if (w.has("monat") && !w.isNull("monat") && w.optInt("monat") in 1..12) w.optInt("monat") else null,
                         )
                     },
                     erinnerung = meta.optString("erinnerung").ifEmpty { null },
@@ -133,6 +135,7 @@ object Format {
                 w.tag?.let { wl += "tag" to it }
                 w.nth?.let { wl += "nth" to it }
                 w.wt?.let { wl += "wt" to it }
+                w.monat?.let { wl += "monat" to it }
                 meta += "wdh" to RohJson(obj(wl))
             }
             a.erinnerung?.takeIf { it.isNotBlank() }?.let { meta += "erinnerung" to it }

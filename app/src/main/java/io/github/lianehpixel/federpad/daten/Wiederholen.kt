@@ -49,7 +49,14 @@ object Wiederholen {
                     val sicher = if (tag.month != m.month) m.toLocalDate().with(TemporalAdjusters.lastInMonth(wt)) else tag
                     sicher.atTime(d.toLocalTime())
                 } else monatPlus(d, n, w.tag ?: basis.dayOfMonth)
-                "jahr" -> monatPlus(d, 12 * n, w.tag ?: basis.dayOfMonth)
+                "jahr" -> {
+                    val t = w.tag ?: basis.dayOfMonth
+                    val x = monatPlus(d, 12 * n, t)
+                    if (w.monat == null) x else {
+                        val m = java.time.YearMonth.of(x.year, w.monat)
+                        x.withDayOfMonth(1).withMonth(w.monat).withDayOfMonth(minOf(t, m.lengthOfMonth()))
+                    }
+                }
                 else -> return null
             }
             if (d.isAfter(nach)) return d

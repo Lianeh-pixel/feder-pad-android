@@ -355,14 +355,22 @@ fun WiederholenBlatt(start: Wdh?, anker: LocalDateTime, onZu: () -> Unit, onFert
     var nth by remember { mutableStateOf(start?.nth ?: 0) }
     var wt by remember { mutableStateOf(start?.wt ?: anker.dayOfWeek.value) }
     var monatsTag by remember { mutableStateOf(start?.tag ?: anker.dayOfMonth) }
+    // Jährlich: Tag und Monat als ein Datum, mit − und + tageweise verschieben (Jahr egal, 2028 = Schaltjahr).
+    var jahrTag by remember {
+        val m = start?.monat ?: anker.monthValue
+        val t = start?.tag ?: anker.dayOfMonth
+        mutableStateOf(java.time.LocalDate.of(2028, m, t.coerceIn(1, java.time.YearMonth.of(2028, m).lengthOfMonth())))
+    }
 
     fun ergebnis(): Wdh = when (art) {
         "woche" -> Wdh(art, alle, tage = tage.ifEmpty { listOf(anker.dayOfWeek.value) }.sorted())
         "monat" -> if (nth != 0) Wdh(art, alle, nth = nth, wt = wt) else Wdh(art, alle, tag = monatsTag)
+        "jahr" -> Wdh(art, alle, tag = jahrTag.dayOfMonth, monat = jahrTag.monthValue)
         else -> Wdh(art, alle)
     }
 
-    FensterKarte("Wiederholen", wdhText(ergebnis()), onZu, onFertig = { onFertig(ergebnis()) }) {
+    // Feste Größe: Überschrift immer zwei Zeilen hoch, Auswahlbereich immer gleich hoch – nichts springt.
+    FensterKarte("Wiederholen", wdhText(ergebnis()), onZu, onFertig = { onFertig(ergebnis()) }, grossZeilen = 2) {
         Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 10.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Row(Modifier.fillMaxWidth().clip(CircleShape).background(Color(0xFFF0F2F1)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 listOf("tag" to "Tag", "woche" to "Woche", "monat" to "Monat", "jahr" to "Jahr").forEach { (k, t) ->
@@ -383,6 +391,7 @@ fun WiederholenBlatt(start: Wdh?, anker: LocalDateTime, onZu: () -> Unit, onFert
                 Spacer(Modifier.width(8.dp))
                 RundKnopf("+") { alle = (alle + 1).coerceAtMost(99) }
             }
+            Box(Modifier.fillMaxWidth().height(44.dp), contentAlignment = Alignment.CenterStart) {
             if (art == "woche") Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 WOCHENTAGE.forEachIndexed { i, t ->
                     val n = i + 1
@@ -395,6 +404,15 @@ fun WiederholenBlatt(start: Wdh?, anker: LocalDateTime, onZu: () -> Unit, onFert
                 RundKnopf("−") { nth = 0; monatsTag = if (monatsTag <= 1) 31 else monatsTag - 1 }
                 Spacer(Modifier.width(8.dp))
                 RundKnopf("+") { nth = 0; monatsTag = if (monatsTag >= 31) 1 else monatsTag + 1 }
+            }
+            if (art == "jahr") Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Am ", fontSize = 16.sp, color = Tinte)
+                Text("${jahrTag.dayOfMonth}. ${listOf("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember")[jahrTag.monthValue - 1]}",
+                    fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Tinte, modifier = Modifier.weight(1f))
+                RundKnopf("−") { jahrTag = jahrTag.minusDays(1).withYear(2028) }
+                Spacer(Modifier.width(8.dp))
+                RundKnopf("+") { jahrTag = jahrTag.plusDays(1).withYear(2028) }
+            }
             }
             Text("Nie wiederholen", fontSize = 14.sp, color = Gedaempft,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onFertig(null) }.padding(vertical = 4.dp))

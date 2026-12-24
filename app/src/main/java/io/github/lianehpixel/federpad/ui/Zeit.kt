@@ -61,7 +61,7 @@ private val MON_K = listOf("Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli
 @Composable
 fun FensterKarte(
     ueber: String, gross: String, onZu: () -> Unit, onFertig: () -> Unit,
-    rechtsOben: (@Composable () -> Unit)? = null, inhalt: @Composable ColumnScope.() -> Unit,
+    rechtsOben: (@Composable () -> Unit)? = null, grossZeilen: Int = 1, inhalt: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(onDismissRequest = onZu, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
@@ -69,11 +69,13 @@ fun FensterKarte(
                 .shadow(20.dp, RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp)).background(Color.White),
         ) {
             Box {
-                Box(Modifier.fillMaxWidth().height(150.dp).kartenSchimmer())
+                Box(Modifier.matchParentSize().kartenSchimmer())
                 Row(Modifier.padding(start = 22.dp, end = 8.dp, top = 22.dp, bottom = 6.dp), verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f)) {
                         Text(ueber, fontSize = 13.sp, color = Gedaempft)
-                        Text(gross, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Tinte, modifier = Modifier.padding(top = 4.dp))
+                        Text(gross, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, color = Tinte, maxLines = grossZeilen,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 4.dp).height((30 * grossZeilen).dp))
                     }
                     rechtsOben?.invoke()
                 }
