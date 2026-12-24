@@ -42,7 +42,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
@@ -513,7 +513,7 @@ private fun AufgabeZeile(e: Eintrag, zeigeListe: Boolean, onHaken: () -> Unit, o
                 if (zeigeListe) MetaText(e.l.name, Gedaempft, punkt = farben(e.l.farbe))
                 a.details?.let { MetaText(it, Gedaempft) }
                 if (wt.isNotEmpty()) MetaText(wt, PetrolText, icon = Icons.Rounded.Repeat)
-                if (er.isNotEmpty()) MetaText(er, Himbeertext, icon = Icons.Rounded.NotificationsNone)
+                if (er.isNotEmpty()) MetaText(er, Himbeertext, icon = Icons.Rounded.Schedule)
                 if (fa.isNotEmpty()) MetaText("fällig $fa", PetrolText)
             }
         }

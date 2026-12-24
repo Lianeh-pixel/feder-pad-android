@@ -13,7 +13,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -91,7 +96,26 @@ fun SchnellEingabe(onZu: () -> Unit, onSpeichern: (Aufgabe) -> Unit) {
     LaunchedEffect(Unit) { runCatching { titelFokus.requestFocus() } }
     BackHandler { onZu() }
 
-    fun fensterAuf(was: () -> Unit) { tastatur?.hide(); fokus.clearFocus(); was() }
+    // Das Blatt bleibt an seiner Stelle stehen, solange ein Fenster offen ist,
+    // auch wenn die Tastatur weggeht. Danach kommt die Tastatur zurück und übernimmt wieder.
+    val dichte = LocalDensity.current
+    val leisteHoehe = with(dichte) { WindowInsets.navigationBars.getBottom(dichte).toDp() }
+    val tastaturHoehe = with(dichte) { WindowInsets.ime.getBottom(dichte).toDp() }
+    var fest by remember { mutableStateOf<androidx.compose.ui.unit.Dp?>(null) }
+    val fensterOffen = termin || wdhBlatt
+    LaunchedEffect(tastaturHoehe, fensterOffen) {
+        val f = fest
+        if (f != null && !fensterOffen && tastaturHoehe >= f - 4.dp) fest = null
+    }
+    val unten by animateDpAsState(fest ?: tastaturHoehe, tween(if (fest != null) 0 else 120), label = "unten")
+
+    fun fensterAuf(was: () -> Unit) {
+        if (tastaturHoehe > 0.dp) fest = tastaturHoehe
+        tastatur?.hide(); fokus.clearFocus(); was()
+    }
+    fun fensterZu() {
+        if (fest != null) { runCatching { (if (details != null) detailFokus else titelFokus).requestFocus() }; tastatur?.show() }
+    }
     fun speichern() {
         if (titel.isBlank()) return
         val jetzt = Wiederholen.jetzt()
@@ -110,7 +134,7 @@ fun SchnellEingabe(onZu: () -> Unit, onSpeichern: (Aufgabe) -> Unit) {
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .background(Color.White, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
-                .navigationBarsPadding().imePadding()
+                .navigationBarsPadding().padding(bottom = (unten - leisteHoehe).coerceAtLeast(0.dp))
                 .padding(start = 24.dp, end = 12.dp, top = 22.dp, bottom = 8.dp),
         ) {
             Box(Modifier.padding(end = 12.dp)) {
@@ -149,8 +173,8 @@ fun SchnellEingabe(onZu: () -> Unit, onSpeichern: (Aufgabe) -> Unit) {
         }
     }
 
-    if (termin) TerminDialog(erinnerung, onZu = { termin = false }) { erinnerung = it; termin = false }
-    if (wdhBlatt) WiederholenBlatt(wdh, Wiederholen.parse(erinnerung) ?: Wiederholen.jetzt(), onZu = { wdhBlatt = false }) { w ->
-        wdh = w; wdhBlatt = false
+    if (termin) TerminDialog(erinnerung, onZu = { termin = false; fensterZu() }) { erinnerung = it; termin = false; fensterZu() }
+    if (wdhBlatt) WiederholenBlatt(wdh, Wiederholen.parse(erinnerung) ?: Wiederholen.jetzt(), onZu = { wdhBlatt = false; fensterZu() }) { w ->
+        wdh = w; wdhBlatt = false; fensterZu()
     }
 }

@@ -36,7 +36,7 @@ import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -238,7 +238,7 @@ fun Bearbeiten(
                     GruppenZeile(Icons.AutoMirrored.Rounded.Notes, Gedaempft, trenner = true, onClick = null) {
                         Eingabe(E.details, { onAendern(E.copy(details = it)) }, "Details", 16.sp, farbe = Tinte)
                     }
-                    GruppenZeile(Icons.Rounded.NotificationsNone, Himbeertext, trenner = true, onClick = { zeitWaehlen() }) {
+                    GruppenZeile(Icons.Rounded.Schedule, Himbeertext, trenner = true, onClick = { zeitWaehlen() }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             val t = Wiederholen.parse(E.erinnerung)
                             if (t == null) Text("Erinnerung", fontSize = 16.sp, color = Gedaempft, modifier = Modifier.weight(1f))

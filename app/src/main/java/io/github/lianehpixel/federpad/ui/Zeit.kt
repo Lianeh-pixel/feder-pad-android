@@ -80,6 +80,7 @@ fun TerminDialog(start: String?, onZu: () -> Unit, onFertig: (String) -> Unit) {
         },
         dismissButton = { TextButton(onClick = onZu) { Text("Abbrechen", color = Gedaempft) } },
     ) {
+      Column(Modifier.fillMaxWidth()) {
         DatePicker(state = tagState, title = null, headline = null, showModeToggle = false, colors = TerminFarben)
         Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(1.dp).background(Linie))
         Row(
@@ -91,6 +92,7 @@ fun TerminDialog(start: String?, onZu: () -> Unit, onFertig: (String) -> Unit) {
             Text("${uhr.hour}:${"%02d".format(uhr.minute)}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Tinte)
         }
         Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(1.dp).background(Linie))
+      }
     }
 
     if (uhrWahl) {
