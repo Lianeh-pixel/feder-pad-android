@@ -186,6 +186,7 @@ fun Bearbeiten(
     val E = zustand
     val tastatur = LocalSoftwareKeyboardController.current
     val fokusM = LocalFocusManager.current
+    val ansicht = androidx.compose.ui.platform.LocalView.current
     var termin by remember { mutableStateOf(false) }
     val fokus = remember { FocusRequester() }
     var listenMenue by remember { mutableStateOf(false) }
@@ -200,8 +201,7 @@ fun Bearbeiten(
     // Tastatur sofort weg, dann das Fenster – die Seite bleibt dabei stehen.
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     fun fensterAuf(was: () -> Unit) {
-        fokusM.clearFocus(); tastatur?.hide()
-        was()
+        tastaturSanftWeg(ansicht) { fokusM.clearFocus(); was() }
     }
     fun zeitWaehlen() = fensterAuf { termin = true }
 

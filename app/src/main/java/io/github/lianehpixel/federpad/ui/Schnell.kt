@@ -98,6 +98,7 @@ fun SchnellEingabe(onZu: () -> Unit, onSpeichern: (Aufgabe) -> Unit) {
     val tastatur = LocalSoftwareKeyboardController.current
     val fokus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
+    val ansicht = androidx.compose.ui.platform.LocalView.current
     LaunchedEffect(Unit) { runCatching { titelFokus.requestFocus() } }
     BackHandler { onZu() }
 
@@ -118,8 +119,8 @@ fun SchnellEingabe(onZu: () -> Unit, onSpeichern: (Aufgabe) -> Unit) {
         if (tastaturHoehe > 0.dp) fest = tastaturHoehe
         // Tastatur und Fokus sofort weg, im selben Moment kommt das Fenster.
         // (Fenster zuerst ließ die Tastatur kurz verschwinden und wieder auftauchen.)
-        fokus.clearFocus(); tastatur?.hide()
-        was()
+        // Tastatur gleitet langsam weg, das Blatt bleibt stehen; danach kommt das Fenster.
+        tastaturSanftWeg(ansicht) { fokus.clearFocus(); was() }
     }
     fun fensterZu() {
         if (fest != null) { runCatching { (if (details != null) detailFokus else titelFokus).requestFocus() }; tastatur?.show() }
