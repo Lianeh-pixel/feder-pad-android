@@ -64,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -118,6 +119,20 @@ data class EditorZustand(
             id = a.id, quelle = datei, ziel = datei, titel = a.titel, details = a.details ?: "",
             wdh = a.wdh, erinnerung = a.erinnerung, faellig = a.faellig, unter = a.unter, alt = a,
         )
+    }
+}
+
+/** Feder-Knopf: Verlauf Petrol → Himbeere, weiße Schrift. */
+val KnopfVerlauf = Brush.horizontalGradient(listOf(Color(0xFF17797E), Color(0xFF1B8C91), Color(0xFFA8324F)))
+
+@Composable
+fun FederKnopf(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, onClick: () -> Unit) {
+    Row(
+        modifier.height(54.dp).shadow(6.dp, CircleShape, spotColor = Color(0x5517797E)).clip(CircleShape).background(KnopfVerlauf).clickable(onClick = onClick),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(10.dp)) }
+        Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
     }
 }
 
@@ -186,7 +201,6 @@ fun Bearbeiten(
         }, start.year, start.monthValue - 1, start.dayOfMonth).show()
     }
 
-    val liste = listen.firstOrNull { it.datei == E.ziel }
     Box(
         Modifier.fillMaxSize().background(Grund)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
@@ -196,35 +210,26 @@ fun Bearbeiten(
             Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { zurueck() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Zurück", tint = Tinte) }
                 Spacer(Modifier.weight(1f))
-                if (!E.neu) Box {
+                Box {
                     IconButton(onClick = { mehrMenue = true }) { Icon(Icons.Rounded.MoreVert, "Mehr", tint = Tinte) }
                     DropdownMenu(expanded = mehrMenue, onDismissRequest = { mehrMenue = false }) {
-                        DropdownMenuItem(text = { Text("Löschen", color = Himbeertext) }, onClick = { mehrMenue = false; loeschenFrage = true })
+                        if (listen.size > 1) DropdownMenuItem(text = { Text("Verschieben") }, onClick = { mehrMenue = false; listenMenue = true })
+                        if (!E.neu) DropdownMenuItem(text = { Text("Löschen", color = Himbeertext) }, onClick = { mehrMenue = false; loeschenFrage = true })
+                    }
+                    DropdownMenu(expanded = listenMenue, onDismissRequest = { listenMenue = false }) {
+                        listen.forEach { l ->
+                            DropdownMenuItem(
+                                leadingIcon = { Box(Modifier.size(10.dp).clip(CircleShape).background(verlauf(farben(l.farbe)))) },
+                                trailingIcon = { if (l.datei == E.ziel) Icon(Icons.Rounded.Check, null, tint = Haken) },
+                                text = { Text(l.name) }, onClick = { listenMenue = false; onAendern(E.copy(ziel = l.datei)) })
+                        }
                     }
                 }
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Column(Modifier.padding(start = 28.dp, end = 28.dp, top = 20.dp)) {
-                    Box {
-                        Row(
-                            Modifier.height(32.dp).clip(CircleShape).background(Color.White.copy(alpha = .85f))
-                                .clickable { listenMenue = true }.padding(start = 12.dp, end = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Box(Modifier.size(9.dp).clip(CircleShape).background(verlauf(farben(liste?.farbe ?: "petrol"))))
-                            Text(liste?.name ?: "", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Tinte)
-                            Icon(Icons.Rounded.ArrowDropDown, null, tint = Gedaempft, modifier = Modifier.size(20.dp))
-                        }
-                        DropdownMenu(expanded = listenMenue, onDismissRequest = { listenMenue = false }) {
-                            listen.forEach { l ->
-                                DropdownMenuItem(
-                                    leadingIcon = { Box(Modifier.size(10.dp).clip(CircleShape).background(verlauf(farben(l.farbe)))) },
-                                    text = { Text(l.name) }, onClick = { listenMenue = false; onAendern(E.copy(ziel = l.datei)) })
-                            }
-                        }
-                    }
                     Eingabe(E.titel, { onAendern(E.copy(titel = it.replace("\n", " "))) }, "Titel", 30.sp, FontWeight.Bold,
-                        modifier = Modifier.padding(top = 18.dp, bottom = 26.dp).focusRequester(fokus))
+                        modifier = Modifier.padding(top = 4.dp, bottom = 26.dp).focusRequester(fokus))
                 }
 
                 Column(
@@ -300,18 +305,8 @@ fun Bearbeiten(
                 }
                 Spacer(Modifier.height(24.dp))
             }
-            if (!E.neu) {
-                Row(
-                    Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp).fillMaxWidth().height(54.dp).clip(CircleShape)
-                        .background(Color.White.copy(alpha = .9f))
-                        .border(BorderStroke(1.dp, Color(0xFFC9D0CF)), CircleShape).clickable { onErledigt(E) },
-                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Rounded.Check, null, tint = Haken, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text(if (E.alt?.erledigt == true) "Wieder öffnen" else "Erledigt", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Tinte)
-                }
-            }
+            if (!E.neu) FederKnopf(if (E.alt?.erledigt == true) "Wieder öffnen" else "Erledigt",
+                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp).fillMaxWidth(), icon = Icons.Rounded.Check) { onErledigt(E) }
         }
     }
 
@@ -402,10 +397,7 @@ fun WiederholenBlatt(start: Wdh?, anker: LocalDateTime, onZu: () -> Unit, onFert
                     }
                 }
                 Text(wdhText(ergebnis()), fontSize = 14.sp, color = PetrolText)
-                Button(onClick = { onFertig(ergebnis()) }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = Tinte)) {
-                    Text("Übernehmen", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                }
+                FederKnopf("Übernehmen", Modifier.fillMaxWidth()) { onFertig(ergebnis()) }
             }
         }
     }
