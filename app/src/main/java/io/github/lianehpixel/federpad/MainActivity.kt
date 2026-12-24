@@ -7,6 +7,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableStateOf
 import io.github.lianehpixel.federpad.daten.Erinnerungen
@@ -23,12 +28,25 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Unterer Rand (Navigationsleiste) weiß statt grau
+        enableEdgeToEdge(navigationBarStyle = androidx.activity.SystemBarStyle.light(android.graphics.Color.WHITE, android.graphics.Color.WHITE))
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         Erinnerungen.kanal(this)
         Erinnerungen.arbeitPlanen(this)
         if (Build.VERSION.SDK_INT >= 33) erlaubnis.launch(Manifest.permission.POST_NOTIFICATIONS)
         geteiltLesen(intent)
-        setContent { FederTheme { FederPadApp(this) } }
+        setContent {
+            FederTheme {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                    FederPadApp(this@MainActivity)
+                    androidx.compose.foundation.layout.Box(
+                        androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter).fillMaxWidth()
+                            .windowInsetsBottomHeight(androidx.compose.foundation.layout.WindowInsets.navigationBars)
+                            .background(androidx.compose.ui.graphics.Color.White)
+                    )
+                }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

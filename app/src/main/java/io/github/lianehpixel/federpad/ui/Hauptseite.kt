@@ -255,11 +255,6 @@ fun FederPadApp(act: MainActivity) {
                     ) { Icon(Icons.Rounded.Add, "Neue Aufgabe", tint = PetrolText, modifier = Modifier.size(28.dp)) }
                 }
             }
-            Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Check, null, tint = Color(0xFF1B8C91), modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("In HiDrive gespeichert", fontSize = 12.5.sp, color = Gedaempft)
-            }
         }
     }
 
