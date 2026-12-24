@@ -45,6 +45,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneOffset
 
+@OptIn(ExperimentalMaterial3Api::class)
 private val TerminFarben @Composable get() = DatePickerDefaults.colors(
     containerColor = Color.White,
     selectedDayContainerColor = Haken,
