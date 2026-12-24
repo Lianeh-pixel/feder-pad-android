@@ -323,7 +323,7 @@ private fun Kopf(onOrdner: () -> Unit, ordner: String) {
     var menue by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().height(64.dp).padding(start = 8.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Spacer(Modifier.width(52.dp))
-        Text("Feder Note", Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Tinte)
+        Text("Notes", Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Tinte)
         Box(Modifier.width(52.dp), contentAlignment = Alignment.Center) {
             IconButton(onClick = { menue = true }) { Icon(Icons.Rounded.MoreVert, "Einstellungen", tint = Tinte) }
             DropdownMenu(expanded = menue, onDismissRequest = { menue = false }) {
