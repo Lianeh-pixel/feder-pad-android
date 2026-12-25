@@ -29,6 +29,15 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- Listen-Datei (.md) öffnen oder teilen: wird als Liste übernommen -->
+            <intent-filter android:label="In Notes übernehmen">
+                <action android:name="android.intent.action.VIEW" />
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/markdown" />
+                <data android:mimeType="text/x-markdown" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
         </activity>
 
         <receiver android:name=".daten.ErinnerungEmpfaenger" android:exported="false" />

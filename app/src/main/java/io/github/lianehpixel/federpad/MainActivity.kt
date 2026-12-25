@@ -55,10 +55,46 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun geteiltLesen(i: Intent?) {
+        val datei: android.net.Uri? = when (i?.action) {
+            Intent.ACTION_VIEW -> i.data
+            Intent.ACTION_SEND -> if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)
+                else @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_STREAM)
+            else -> null
+        }
+        if (datei != null) { listeUebernehmen(datei); return }
         if (i?.action == Intent.ACTION_SEND) {
             val t = listOfNotNull(i.getStringExtra(Intent.EXTRA_SUBJECT), i.getStringExtra(Intent.EXTRA_TEXT))
                 .joinToString("\n").trim()
             if (t.isNotEmpty()) geteilt.value = t
         }
+    }
+
+    /** Eine .md-Liste (z. B. „Routine.md“) in den Notizen-Ordner übernehmen, ohne Vorhandenes zu überschreiben. */
+    private fun listeUebernehmen(uri: android.net.Uri) {
+        Thread {
+            val meldung = runCatching {
+                val text = contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
+                val pad = io.github.lianehpixel.federpad.daten.Pad(this)
+                if (!pad.ablage.bereit) error("Bitte zuerst in Notes den Ordner „Notizen“ wählen.")
+                val neu = io.github.lianehpixel.federpad.daten.Format.lesen("Import.md", text)
+                if (neu.aufgaben.isEmpty()) error("In der Datei stehen keine Aufgaben.")
+                val listen = pad.listen()
+                val da = listen.firstOrNull { it.name.equals(neu.name, ignoreCase = true) }
+                if (da == null) {
+                    pad.ablage.schreiben(neu.copy(datei = io.github.lianehpixel.federpad.daten.dateiname(neu.name), pos = listen.size))
+                    "Liste „${neu.name}“ mit ${neu.aufgaben.size} Aufgaben übernommen"
+                } else {
+                    val titel = da.aufgaben.map { it.titel.lowercase() }.toSet()
+                    val dazu = neu.aufgaben.filter { it.titel.lowercase() !in titel }
+                    pad.ablage.schreiben(da.copy(aufgaben = da.aufgaben + dazu))
+                    "${dazu.size} Aufgaben zu „${da.name}“ hinzugefügt"
+                }
+            }.getOrElse { it.message ?: "Übernehmen hat nicht geklappt" }
+            runCatching { Erinnerungen.planen(this) }
+            runOnUiThread {
+                android.widget.Toast.makeText(this, meldung, android.widget.Toast.LENGTH_LONG).show()
+                wieder.value++
+            }
+        }.start()
     }
 }
