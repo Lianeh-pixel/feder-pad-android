@@ -64,7 +64,15 @@ object Wiederholen {
         return null
     }
 
-    /** Hakt ab. Wiederkehrende bleiben offen und springen zum nächsten Termin. */
+    /** Erledigte wiederkehrende Aufgabe ab dem Tag ihres nächsten Termins wieder öffnen. */
+    fun wiederOeffnen(a: Aufgabe, heute: LocalDate = LocalDate.now()): Aufgabe {
+        if (!a.erledigt || a.wdh == null) return a
+        val t = parse(a.erinnerung) ?: parse(a.faellig) ?: return a
+        if (t.toLocalDate().isAfter(heute)) return a
+        return a.copy(erledigt = false, erledigtAm = null, unter = a.unter.map { it.copy(erledigt = false, erledigtAm = null) })
+    }
+
+    /** Hakt ab. Wiederkehrende kommen zu „Erledigt“ und springen zum nächsten Termin. */
     fun abhaken(a: Aufgabe, jetzt: LocalDateTime = jetzt()): Pair<Aufgabe, LocalDateTime?> {
         val w = a.wdh
         if (w != null) {
@@ -74,8 +82,10 @@ object Wiederholen {
             val ab = if (basis.isAfter(jetzt)) basis else jetzt
             val neu = naechster(w, basis, ab)
             if (neu != null) {
-                return (if (erin != null) a.copy(erinnerung = text(neu), erledigt = false, erledigtAm = null)
-                else a.copy(faellig = text(neu.toLocalDate().atStartOfDay()), erledigt = false, erledigtAm = null)) to neu
+                // Wiederkehrend: gilt als erledigt, merkt sich aber schon den nächsten Termin.
+                // Am Tag des nächsten Termins wird sie von selbst wieder offen (wiederOeffnen).
+                return (if (erin != null) a.copy(erinnerung = text(neu), erledigt = true, erledigtAm = text(jetzt))
+                else a.copy(faellig = text(neu.toLocalDate().atStartOfDay()), erledigt = true, erledigtAm = text(jetzt))) to neu
             }
         }
         return a.copy(erledigt = true, erledigtAm = text(jetzt)) to null

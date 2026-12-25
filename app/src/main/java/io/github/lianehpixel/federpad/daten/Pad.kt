@@ -7,7 +7,16 @@ import java.time.LocalDateTime
 class Pad(private val ctx: Context) {
     val ablage = Ablage(ctx)
 
-    fun listen(): List<Liste> = ablage.alleListen()
+    fun listen(): List<Liste> = ablage.alleListen().map { l ->
+        // Wiederkehrende, deren Tag gekommen ist, wieder öffnen und nach oben stellen.
+        val auf = l.aufgaben.map { Wiederholen.wiederOeffnen(it) }
+        if (auf == l.aufgaben) l else {
+            val wieder = auf.filterIndexed { i, a -> a !== l.aufgaben[i] }
+            val neu = l.copy(aufgaben = wieder + auf.filterIndexed { i, a -> a === l.aufgaben[i] })
+            runCatching { ablage.schreiben(neu) }
+            neu
+        }
+    }
 
     private fun finde(listen: List<Liste>, datei: String) =
         listen.firstOrNull { it.datei == datei } ?: throw IllegalStateException("Liste nicht gefunden: $datei")
@@ -69,8 +78,7 @@ class Pad(private val ctx: Context) {
                 a.id == id -> {
                     val (b, n) = Wiederholen.abhaken(a)
                     naechster = n
-                    // Wiederkehrend: Unteraufgaben fürs nächste Mal wieder öffnen.
-                    if (n != null) b.copy(unter = b.unter.map { it.copy(erledigt = false, erledigtAm = null) }) else b
+                    b
                 }
                 a.unter.any { it.id == id } -> a.copy(unter = a.unter.map {
                     if (it.id != id) it else if (it.erledigt) it.copy(erledigt = false, erledigtAm = null) else it.copy(erledigt = true, erledigtAm = jetzt)

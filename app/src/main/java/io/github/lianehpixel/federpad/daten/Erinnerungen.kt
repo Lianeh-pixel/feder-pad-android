@@ -67,7 +67,8 @@ object Erinnerungen {
         val neu = mutableSetOf<String>()
         val jetzt = Wiederholen.jetzt()
         for (l in pad.listen()) for (a in l.aufgaben) {
-            if (a.erledigt) continue
+            // Erledigte wiederkehrende behalten ihre nächste Erinnerung.
+            if (a.erledigt && a.wdh == null) continue
             val t = Wiederholen.parse(a.erinnerung) ?: continue
             val schluessel = a.id + "@" + a.erinnerung
             if (!t.isAfter(jetzt)) {

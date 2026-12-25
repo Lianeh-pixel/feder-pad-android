@@ -508,8 +508,11 @@ private fun AufgabeZeile(e: Eintrag, zeigeListe: Boolean, onHaken: () -> Unit, o
                 color = if (a.erledigt) Gedaempft else Tinte,
                 textDecoration = if (a.erledigt) TextDecoration.LineThrough else null)
             // Entwurf A: nächster Termin mit Uhr, bei Wiederholung nur das Zeichen dahinter.
-            val termin = er.ifEmpty { fa }
+            val naechste = a.erledigt && a.wdh != null
+            val termin = er.ifEmpty { fa }.let { if (naechste && it.isNotEmpty()) "Nächste: $it" else it }
             a.details?.let { Text(it, fontSize = 13.sp, lineHeight = 17.sp, color = Gedaempft, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            if (a.erledigt && a.erledigtAm != null)
+                Text("Erledigt: " + zeitText(a.erledigtAm, false), fontSize = 13.sp, lineHeight = 17.sp, color = Gedaempft)
             if (termin.isNotEmpty() || wt.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (termin.isNotEmpty()) {
                     Icon(Icons.Rounded.Schedule, null, tint = Himbeertext, modifier = Modifier.size(14.dp))
