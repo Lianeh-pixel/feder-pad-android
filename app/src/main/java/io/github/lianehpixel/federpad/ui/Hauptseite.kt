@@ -63,6 +63,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -212,7 +214,8 @@ fun FederPadApp(act: MainActivity) {
                             ) {
                               // Menü schwebt oben rechts in der Karte, keine eigene Zeile.
                               Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp).heightIn(min = 48.dp)) {
-                                ZiehSpalte(offen, schluessel = { it.a.id }, aktiv = liste.sort != "datum",
+                                if (offen.isEmpty()) AllesErledigt()
+                                else ZiehSpalte(offen, schluessel = { it.a.id }, aktiv = liste.sort != "datum",
                                     onFertig = { neu -> tun { pad.ordnen(liste.datei, neu.map { it.a.id } + fertig.map { it.a.id }) } }) { e ->
                                     AufgabeMitUnter(e,
                                         onHaken = { id -> tun { pad.abhaken(e.l.datei, id) } },
@@ -536,5 +539,48 @@ private fun MetaText(t: String, farbe: Color, icon: androidx.compose.ui.graphics
         if (icon != null) Icon(icon, null, tint = farbe, modifier = Modifier.size(14.dp))
         if (punkt != null) Box(Modifier.size(8.dp).clip(CircleShape).background(verlauf(punkt)))
         Text(t, fontSize = 12.5.sp, lineHeight = 16.sp, color = farbe, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+
+/** Bild, wenn in der Liste nichts mehr offen ist: Haken im Feder-Verlauf mit schwebenden Formen. */
+@Composable
+private fun AllesErledigt() {
+    Column(Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        androidx.compose.foundation.Canvas(Modifier.size(width = 220.dp, height = 170.dp)) {
+            val w = size.width; val h = size.height
+            val petrol = Color(0xFF18797E); val gruen = Color(0xFF23946F)
+            val himbeere = Color(0xFFA8324F); val ocker = Color(0xFFC8962A)
+            // zarter Schwung im Hintergrund
+            val schwung = androidx.compose.ui.graphics.Path().apply {
+                moveTo(w * .08f, h * .86f)
+                cubicTo(w * .30f, h * .62f, w * .55f, h * 1.02f, w * .92f, h * .70f)
+            }
+            drawPath(schwung, Color(0x33A8324F), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            // Ocker-Quadrat, leicht gedreht
+            rotate(-14f, pivot = Offset(w * .17f, h * .30f)) {
+                drawRoundRect(ocker.copy(alpha = .85f), topLeft = Offset(w * .17f - 15.dp.toPx(), h * .30f - 15.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(30.dp.toPx(), 30.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(7.dp.toPx()))
+            }
+            // Himbeer-Kreise
+            drawCircle(himbeere.copy(alpha = .85f), radius = 17.dp.toPx(), center = Offset(w * .82f, h * .24f))
+            drawCircle(himbeere.copy(alpha = .45f), radius = 8.dp.toPx(), center = Offset(w * .92f, h * .45f))
+            drawCircle(petrol.copy(alpha = .35f), radius = 6.dp.toPx(), center = Offset(w * .24f, h * .70f))
+            // großer Kreis mit Verlauf und weißem Haken
+            val m = Offset(w * .5f, h * .48f); val r = 54.dp.toPx()
+            drawCircle(Color(0x2218797E), radius = r + 10.dp.toPx(), center = m)
+            drawCircle(androidx.compose.ui.graphics.Brush.linearGradient(listOf(petrol, gruen, himbeere), start = Offset(m.x - r, m.y - r), end = Offset(m.x + r, m.y + r)), radius = r, center = m)
+            val haken = androidx.compose.ui.graphics.Path().apply {
+                moveTo(m.x - r * .42f, m.y + r * .02f)
+                lineTo(m.x - r * .10f, m.y + r * .32f)
+                lineTo(m.x + r * .44f, m.y - r * .28f)
+            }
+            drawPath(haken, Color.White, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 9.dp.toPx(),
+                cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        }
+        Spacer(Modifier.height(18.dp))
+        Text("Alles erledigt", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Tinte)
+        Spacer(Modifier.height(4.dp))
+        Text("Gut gemacht!", fontSize = 15.sp, color = Gedaempft)
     }
 }
