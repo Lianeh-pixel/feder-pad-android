@@ -212,7 +212,8 @@ fun FederPadApp(act: MainActivity) {
                             ) {
                               // Menü schwebt oben rechts in der Karte, keine eigene Zeile.
                               Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp).heightIn(min = 48.dp)) {
-                                ZiehSpalte(offen, schluessel = { it.a.id }, aktiv = liste.sort != "datum",
+                                if (offen.isEmpty()) AllesErledigt()
+                                else ZiehSpalte(offen, schluessel = { it.a.id }, aktiv = liste.sort != "datum",
                                     onFertig = { neu -> tun { pad.ordnen(liste.datei, neu.map { it.a.id } + fertig.map { it.a.id }) } }) { e ->
                                     AufgabeMitUnter(e,
                                         onHaken = { id -> tun { pad.abhaken(e.l.datei, id) } },
@@ -536,5 +537,46 @@ private fun MetaText(t: String, farbe: Color, icon: androidx.compose.ui.graphics
         if (icon != null) Icon(icon, null, tint = farbe, modifier = Modifier.size(14.dp))
         if (punkt != null) Box(Modifier.size(8.dp).clip(CircleShape).background(verlauf(punkt)))
         Text(t, fontSize = 12.5.sp, lineHeight = 16.sp, color = farbe, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+
+/** Bild, wenn in der Liste nichts mehr offen ist (Entwurf B): Feder im Feder-Verlauf mit frisch gesetztem Haken. */
+@Composable
+private fun AllesErledigt() {
+    Column(Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        androidx.compose.foundation.Canvas(Modifier.size(width = 230.dp, height = 176.dp)) {
+            // Zeichnung im Raster 230 × 176 (wie der Entwurf), auf die echte Größe skaliert
+            val k = size.width / 230f
+            fun o(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x * k, y * k)
+            val rund = androidx.compose.ui.graphics.StrokeCap.Round
+            val feder = androidx.compose.ui.graphics.Path().apply {
+                moveTo(64 * k, 146 * k)
+                cubicTo(74 * k, 98 * k, 116 * k, 40 * k, 186 * k, 18 * k)
+                cubicTo(176 * k, 70 * k, 136 * k, 118 * k, 76 * k, 140 * k)
+                close()
+            }
+            drawPath(feder, androidx.compose.ui.graphics.Brush.linearGradient(
+                0f to Color(0xFF18797E), .5f to Color(0xFF23946F), .8f to Color(0xFFC8962A), 1f to Color(0xFFA8324F),
+                start = o(64f, 146f), end = o(186f, 18f)))
+            val kiel = androidx.compose.ui.graphics.Path().apply {
+                moveTo(66 * k, 146 * k); cubicTo(96 * k, 104 * k, 132 * k, 64 * k, 180 * k, 26 * k)
+            }
+            drawPath(kiel, Color.White.copy(alpha = .75f), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5f * k, cap = rund))
+            listOf(o(96f, 116f) to o(112f, 100f), o(110f, 98f) to o(130f, 82f), o(126f, 74f) to o(148f, 58f)).forEach { (a, b) ->
+                drawLine(Color.White.copy(alpha = .5f), a, b, strokeWidth = 2f * k, cap = rund)
+            }
+            val haken = androidx.compose.ui.graphics.Path().apply {
+                moveTo(30 * k, 112 * k); lineTo(46 * k, 128 * k); lineTo(76 * k, 96 * k)
+            }
+            drawPath(haken, Color(0xFF18797E), style = androidx.compose.ui.graphics.drawscope.Stroke(7f * k, cap = rund,
+                join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            drawCircle(Color(0x99A8324F), radius = 7f * k, center = o(200f, 96f))
+            drawCircle(Color(0xCCC8962A), radius = 4f * k, center = o(182f, 124f))
+        }
+        Spacer(Modifier.height(14.dp))
+        Text("Alles erledigt", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Tinte)
+        Spacer(Modifier.height(4.dp))
+        Text("Gut gemacht!", fontSize = 15.sp, color = Gedaempft)
     }
 }
