@@ -45,6 +45,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -100,7 +101,6 @@ fun SchnellEingabe(onZu: () -> Unit, onSpeichern: (Aufgabe) -> Unit) {
     val scope = rememberCoroutineScope()
     val ansicht = androidx.compose.ui.platform.LocalView.current
     LaunchedEffect(Unit) { runCatching { titelFokus.requestFocus() } }
-    BackHandler { onZu() }
 
     // Das Blatt bleibt an seiner Stelle stehen, solange ein Fenster offen ist,
     // auch wenn die Tastatur weggeht. Danach kommt die Tastatur zurück und übernimmt wieder.
@@ -113,7 +113,21 @@ fun SchnellEingabe(onZu: () -> Unit, onSpeichern: (Aufgabe) -> Unit) {
         val f = fest
         if (f != null && !fensterOffen && tastaturHoehe >= f - 4.dp) fest = null
     }
-    val unten by animateDpAsState(fest ?: tastaturHoehe, tween(if (fest != null) 0 else 120), label = "unten")
+    // Das Blatt hängt Bild für Bild direkt an der Tastatur (keine eigene Nachlauf-Animation,
+    // sonst schiebt sich die Tastatur kurz darüber und das Blatt verschwindet und kommt wieder).
+    val unten = fest ?: tastaturHoehe
+    // Erst zeigen, wenn die Tastatur anfängt hochzukommen (oder spätestens nach 400 ms).
+    var bereit by remember { mutableStateOf(false) }
+    LaunchedEffect(tastaturHoehe) { if (tastaturHoehe > 0.dp) bereit = true }
+    LaunchedEffect(Unit) { delay(400); bereit = true }
+    var schliesst by remember { mutableStateOf(false) }
+    fun zu(danach: () -> Unit = onZu) {
+        if (schliesst) return
+        schliesst = true
+        // Tastatur gleitet weg, das Blatt fährt mit ihr nach unten, dann ist es zu.
+        tastaturSanftWeg(ansicht) { fokus.clearFocus(); danach() }
+    }
+    BackHandler { zu() }
 
     fun fensterAuf(was: () -> Unit) {
         if (tastaturHoehe > 0.dp) fest = tastaturHoehe
@@ -128,19 +142,21 @@ fun SchnellEingabe(onZu: () -> Unit, onSpeichern: (Aufgabe) -> Unit) {
     fun speichern() {
         if (titel.isBlank()) return
         val jetzt = Wiederholen.jetzt()
-        onSpeichern(Aufgabe(
+        val a = (Aufgabe(
             id = neueId(), titel = titel.trim(), details = details?.trim()?.ifEmpty { null },
             erinnerung = erinnerung, wdh = wdh,
             faellig = if (erinnerung != null) null else (nurTag ?: if (wdh != null) Wiederholen.text(jetzt.toLocalDate().atStartOfDay()) else null),
         ))
+        zu { onSpeichern(a) }
     }
 
     Box(
         Modifier.fillMaxSize().background(Color(0x47000000))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onZu() },
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { zu() },
     ) {
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .graphicsLayer { alpha = if (bereit) 1f else 0f }
                 .background(Color.White, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
                 .navigationBarsPadding().padding(bottom = (unten - leisteHoehe).coerceAtLeast(0.dp))
