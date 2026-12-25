@@ -143,7 +143,7 @@ fun FederPadApp(act: MainActivity) {
         if (uri != null) {
             pad.ablage.ordnerMerken(uri)
             bereit = pad.ablage.bereit
-            if (!bereit) melden("In diesen Ordner kann Feder Note nicht schreiben.")
+            if (!bereit) melden("In diesen Ordner kann Notes nicht schreiben.")
             laden()
             scope.launch(Dispatchers.IO) { runCatching { io.github.lianehpixel.federpad.daten.Erinnerungen.planen(ctx) } }
         }
@@ -313,7 +313,7 @@ private fun Willkommen(onWaehlen: () -> Unit) {
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Image(painterResource(R.drawable.logo), null, Modifier.size(96.dp))
             Spacer(Modifier.height(20.dp))
-            Text("Feder Note", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Tinte)
+            Text("Notes", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Tinte)
             Spacer(Modifier.height(32.dp))
             Button(onClick = onWaehlen, modifier = Modifier.fillMaxWidth().height(52.dp), shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(containerColor = Tinte)) {
