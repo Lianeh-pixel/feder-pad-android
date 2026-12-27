@@ -12,7 +12,7 @@ import java.security.SecureRandom
  *
  *   - [ ] Pflanzen gießen <!-- {"id": "a1", "details": "…", "wdh": {"art": "tag", "alle": 3}} -->
  *
- * Eine Datei pro Liste im HiDrive-Ordner „Notizen“.
+ * Eine Datei pro Liste im HiDrive-Ordner „Dokumente/Notes“.
  */
 data class Wdh(
     val art: String,

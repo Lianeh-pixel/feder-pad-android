@@ -150,7 +150,7 @@ fun FederPadApp(act: MainActivity) {
         }
     }
     val startOrdner = remember {
-        DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:HiDrive/Notizen")
+        DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:HiDrive/Dokumente/Notes")
     }
 
     // Bei jeder Rückkehr und alle 30 Sekunden neu laden (Änderungen vom Laptop über Files).

@@ -8,7 +8,7 @@ import androidx.documentfile.provider.DocumentFile
 
 /**
  * Liest und schreibt die Listen im Ordner, den Lia einmal auswählt:
- * Handy › HiDrive › Notizen. Diesen Ordner gleicht die App „Files“ mit HiDrive ab.
+ * Handy › HiDrive › Dokumente › Notes. Den Ordner „Dokumente“ gleicht die App „Files“ mit HiDrive ab.
  */
 class Ablage(private val ctx: Context) {
     private val prefs = ctx.getSharedPreferences("feder-pad", Context.MODE_PRIVATE)
@@ -23,7 +23,7 @@ class Ablage(private val ctx: Context) {
         ordnerUri = uri
     }
 
-    /** Lesbarer Name des gewählten Ordners, z. B. „HiDrive/Notizen“. */
+    /** Lesbarer Name des gewählten Ordners, z. B. „HiDrive/Dokumente/Notes“. */
     fun ordnerName(): String {
         val u = ordnerUri ?: return ""
         val id = runCatching { DocumentsContract.getTreeDocumentId(u) }.getOrNull() ?: return ""

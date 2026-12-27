@@ -69,13 +69,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Eine .md-Liste (z. B. „Routine.md“) in den Notizen-Ordner übernehmen, ohne Vorhandenes zu überschreiben. */
+    /** Eine .md-Liste (z. B. „Routine.md“) in den Notes-Ordner übernehmen, ohne Vorhandenes zu überschreiben. */
     private fun listeUebernehmen(uri: android.net.Uri) {
         Thread {
             val meldung = runCatching {
                 val text = contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
                 val pad = io.github.lianehpixel.federpad.daten.Pad(this)
-                if (!pad.ablage.bereit) error("Bitte zuerst in Notes den Ordner „Notizen“ wählen.")
+                if (!pad.ablage.bereit) error("Bitte zuerst in Notes den Ordner HiDrive › Dokumente › Notes wählen.")
                 val neu = io.github.lianehpixel.federpad.daten.Format.lesen("Import.md", text)
                 if (neu.aufgaben.isEmpty()) error("In der Datei stehen keine Aufgaben.")
                 val listen = pad.listen()
