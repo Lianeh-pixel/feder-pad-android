@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
             val meldung = runCatching {
                 val text = contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
                 val pad = io.github.lianehpixel.federpad.daten.Pad(this)
-                if (!pad.ablage.bereit) error("Bitte zuerst in Notes den Ordner HiDrive › Dokumente › Notes wählen.")
+                if (!pad.ablage.bereit) error("Bitte zuerst in Notes den Ordner HiDrive › System › Feder Notes wählen.")
                 val neu = io.github.lianehpixel.federpad.daten.Format.lesen("Import.md", text)
                 if (neu.aufgaben.isEmpty()) error("In der Datei stehen keine Aufgaben.")
                 val listen = pad.listen()

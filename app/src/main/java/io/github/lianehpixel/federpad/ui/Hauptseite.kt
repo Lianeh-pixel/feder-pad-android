@@ -112,7 +112,7 @@ fun FederPadApp(act: MainActivity) {
     val ctx = LocalContext.current
     val pad = remember { Pad(ctx.applicationContext) }
     val scope = rememberCoroutineScope()
-    var bereit by remember { mutableStateOf(pad.ablage.bereit) }
+    var bereit by remember { mutableStateOf(pad.ablage.bereit && !pad.ablage.veraltet) }
     var listen by remember { mutableStateOf<List<Liste>>(emptyList()) }
     var auswahl by remember { mutableStateOf<String?>(null) }
     var erledigtAuf by remember { mutableStateOf(false) }
@@ -142,15 +142,15 @@ fun FederPadApp(act: MainActivity) {
 
     val waehler = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
-            pad.ablage.ordnerMerken(uri)
-            bereit = pad.ablage.bereit
-            if (!bereit) melden("In diesen Ordner kann Notes nicht schreiben.")
+            runCatching { pad.ablage.ordnerMerken(uri) }
+            bereit = pad.ablage.bereit && !pad.ablage.veraltet
+            if (!pad.ablage.bereit) melden("In diesen Ordner kann Notes nicht schreiben.")
             laden()
             scope.launch(Dispatchers.IO) { runCatching { io.github.lianehpixel.federpad.daten.Erinnerungen.planen(ctx) } }
         }
     }
     val startOrdner = remember {
-        DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:HiDrive/Dokumente/Notes")
+        DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:HiDrive")
     }
 
     // Bei jeder Rückkehr und alle 30 Sekunden neu laden (Änderungen vom Laptop über Files).
@@ -174,7 +174,7 @@ fun FederPadApp(act: MainActivity) {
     }
 
     if (!bereit) {
-        Willkommen { waehler.launch(startOrdner) }
+        Willkommen(neuerOrt = pad.ablage.veraltet) { waehler.launch(startOrdner) }
         return
     }
 
@@ -308,7 +308,7 @@ fun FederPadApp(act: MainActivity) {
 }
 
 @Composable
-private fun Willkommen(onWaehlen: () -> Unit) {
+private fun Willkommen(neuerOrt: Boolean = false, onWaehlen: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.White)) {
         SchimmerFlaeche()
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(28.dp),
@@ -316,6 +316,10 @@ private fun Willkommen(onWaehlen: () -> Unit) {
             Image(painterResource(R.drawable.logo), null, Modifier.size(96.dp))
             Spacer(Modifier.height(20.dp))
             Text("Notes", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Tinte)
+            if (neuerOrt) {
+                Spacer(Modifier.height(10.dp))
+                Text("Neuer Speicherort: HiDrive › System › Feder Notes", fontSize = 14.sp, color = Tinte.copy(alpha = .7f), textAlign = TextAlign.Center)
+            }
             Spacer(Modifier.height(32.dp))
             Button(onClick = onWaehlen, modifier = Modifier.fillMaxWidth().height(52.dp), shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(containerColor = Tinte)) {
